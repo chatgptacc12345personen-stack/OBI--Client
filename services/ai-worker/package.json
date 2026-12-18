@@ -1,0 +1,14 @@
+{
+  "name": "@obi/ai-worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OBI-KI-Server als Cloudflare Worker (kostenlos).",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
+  }
+}

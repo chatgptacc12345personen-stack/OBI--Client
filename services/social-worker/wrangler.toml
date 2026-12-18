@@ -1,0 +1,43 @@
+# OBI Freunde und Party (friends' status, parties, world tunnel) on Cloudflare Workers (free plan). Deploy: npx wrangler deploy
+name = "obi-social"
+# the OBI Cloudflare account only
+account_id = "40d027aa12cb5d19150abdcd9ecbc0f1"
+main = "src/index.mjs"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+# the website: where PayPal sends buyers back to
+SITE = "https://obi-client.obiclient.workers.dev"
+PAYPAL_MODE = "live"
+# Gumroad products whose license keys can be redeemed: [{"id": "<product id>", "tokens": 500, "days": 0}, {"id": "…", "tokens": 0, "days": 30}]
+GUMROAD_PRODUCTS = "[]"
+# Stripe publishable key: public by design (it is in every checkout page), it only shows the payment form. The secret key
+# is the Cloudflare secret STRIPE_SECRET (scripts/stripe-einrichten.ps1). Test and live keys must match.
+STRIPE_PUBLIC = "pk_test_51Uln332OQcc0w0WFf44OV0jr9FKMYp9ClSUm0rKqXXdCfjtTx8ob6YNGF4spknazBoMe7qhCbpCK4G3YzAxz0r5j002AADul5C"
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+[[durable_objects.bindings]]
+name = "PIPE"
+class_name = "Pipe"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub", "Pipe"]
+
+# the shop: tokens, Premium, bought cosmetics. Secret SHOP_ADMIN opens /shop/admin (npx wrangler secret put SHOP_ADMIN)
+[[durable_objects.bindings]]
+name = "SHOP"
+class_name = "ShopObject"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["ShopObject"]
+
+# asks the AI server whether a Premium key is valid
+[[services]]
+binding = "AI"
+service = "obi-ai"

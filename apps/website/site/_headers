@@ -1,0 +1,8 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://js.stripe.com; frame-src https://js.stripe.com https://*.js.stripe.com https://checkout.stripe.com https://hooks.stripe.com; img-src 'self' blob: data: https://*.stripe.com; connect-src 'self' https://obi-social.obiclient.workers.dev https://api.stripe.com https://checkout.stripe.com https://*.stripe.com; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'
+/models/*
+  Cache-Control: public, max-age=86400
+/pics/*
+  Cache-Control: public, max-age=86400

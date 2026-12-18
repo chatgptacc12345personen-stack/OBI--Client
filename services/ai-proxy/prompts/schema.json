@@ -1,0 +1,63 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "status",
+  "area",
+  "changes",
+  "message"
+ ],
+ "properties": {
+  "status": {
+   "enum": [
+    "preview",
+    "clarify",
+    "unsupported"
+   ]
+  },
+  "area": {
+   "enum": [
+    "Client Preset",
+    "HUD",
+    "Skin",
+    "Sky",
+    "Item",
+    "Sound",
+    "None"
+   ]
+  },
+  "changes": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "palette": {
+     "enum": [
+      "Amethyst",
+      "Rose Quartz",
+      "Glacier",
+      "Emerald",
+      "Amber",
+      "Graphite"
+     ]
+    },
+    "compact": {
+     "type": "boolean"
+    },
+    "name": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 40
+    },
+    "description": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 600
+    }
+   }
+  },
+  "message": {
+   "type": "string",
+   "maxLength": 300
+  }
+ }
+}

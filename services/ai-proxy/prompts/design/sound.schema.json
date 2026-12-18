@@ -1,0 +1,114 @@
+{
+  "type": "object",
+  "properties": {
+    "event": {
+      "enum": [
+        "hit",
+        "crit",
+        "swing",
+        "bow",
+        "pickup",
+        "levelup",
+        "click",
+        "hover",
+        "notify",
+        "jump",
+        "land",
+        "break",
+        "place",
+        "kill"
+      ]
+    },
+    "layers": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "properties": {
+          "wave": {
+            "enum": [
+              "sine",
+              "triangle",
+              "square",
+              "saw",
+              "noise"
+            ]
+          },
+          "freq": {
+            "type": "number"
+          },
+          "freqEnd": {
+            "type": "number"
+          },
+          "start": {
+            "type": "number"
+          },
+          "attack": {
+            "type": "number"
+          },
+          "decay": {
+            "type": "number"
+          },
+          "volume": {
+            "type": "number"
+          },
+          "filter": {
+            "enum": [
+              "none",
+              "lowpass",
+              "highpass",
+              "bandpass"
+            ]
+          },
+          "cutoff": {
+            "type": "number"
+          },
+          "resonance": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "wave",
+          "freq",
+          "freqEnd",
+          "start",
+          "attack",
+          "decay",
+          "volume",
+          "filter",
+          "cutoff",
+          "resonance"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "drive": {
+      "type": "number"
+    },
+    "echo": {
+      "type": "number"
+    },
+    "pitchJitter": {
+      "type": "number"
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 24
+    },
+    "reply": {
+      "type": "string",
+      "maxLength": 280
+    }
+  },
+  "required": [
+    "event",
+    "layers",
+    "drive",
+    "echo",
+    "pitchJitter",
+    "name",
+    "reply"
+  ],
+  "additionalProperties": false
+}

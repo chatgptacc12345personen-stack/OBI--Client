@@ -1,0 +1,119 @@
+{
+  "type": "object",
+  "properties": {
+    "style": {
+      "enum": [
+        "gradient",
+        "stars",
+        "waves",
+        "split"
+      ]
+    },
+    "a": {
+      "enum": [
+        "red",
+        "crimson",
+        "orange",
+        "gold",
+        "yellow",
+        "lime",
+        "green",
+        "emerald",
+        "teal",
+        "cyan",
+        "sky",
+        "blue",
+        "navy",
+        "purple",
+        "violet",
+        "pink",
+        "magenta",
+        "white",
+        "silver",
+        "gray",
+        "black",
+        "brown",
+        "bronze",
+        "copper"
+      ]
+    },
+    "b": {
+      "enum": [
+        "red",
+        "crimson",
+        "orange",
+        "gold",
+        "yellow",
+        "lime",
+        "green",
+        "emerald",
+        "teal",
+        "cyan",
+        "sky",
+        "blue",
+        "navy",
+        "purple",
+        "violet",
+        "pink",
+        "magenta",
+        "white",
+        "silver",
+        "gray",
+        "black",
+        "brown",
+        "bronze",
+        "copper"
+      ]
+    },
+    "art": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "minItems": 16,
+          "maxItems": 16,
+          "items": {
+            "type": "string",
+            "pattern": "^[.1-4]{10}$"
+          }
+        }
+      ]
+    },
+    "palette": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        }
+      ]
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 24
+    },
+    "reply": {
+      "type": "string",
+      "maxLength": 280
+    }
+  },
+  "required": [
+    "style",
+    "a",
+    "b",
+    "art",
+    "palette",
+    "name",
+    "reply"
+  ],
+  "additionalProperties": false
+}

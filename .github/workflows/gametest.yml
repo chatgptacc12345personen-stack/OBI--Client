@@ -1,0 +1,140 @@
+# Starts the real game with the OBI mod (Fabric client gametest or, before 1.21.4, LegacyTest; VersionTest) on Linux with a virtual screen
+# and software OpenGL, once plain and once with Sodium + Iris + a shader pack. The pictures land in a draft
+# release "gametest-<run>" (screenshots.zip), so they can be looked at without the build PC.
+name: Game test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-te10q4]
+    paths: ['.github/workflows/gametest.yml', 'mods/**']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gametest
+  cancel-in-progress: true
+
+jobs:
+  game:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mc: '26.4', dir: obi-26, java: '25', shaders: false }
+          - { mc: '1.21.5', dir: obi-old, java: '21', shaders: false }
+          - { mc: '1.21.4', dir: obi-old, java: '21', shaders: false }
+          # no Fabric client gametest before 1.21.4: the own driver LegacyTest runs the same VersionTest
+          - { mc: '1.21.3', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          - { mc: '1.21.1', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          # the 1.21.1 jar in Minecraft 1.21 (-Pgame): same code, own game version
+          - { mc: '1.21.1', game: '1.21', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          - { mc: '1.20.6', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          - { mc: '1.20.4', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          - { mc: '1.20.4', game: '1.20.3', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          - { mc: '1.20.2', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          - { mc: '1.20.1', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          - { mc: '1.20.1', game: '1.20', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          - { mc: '1.19.4', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          - { mc: '1.19.3', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          # one jar for 1.19 to 1.19.2 (Minecraft without JOML: OBI brings it along)
+          - { mc: '1.19.2', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          - { mc: '1.19.2', game: '1.19.1', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          - { mc: '1.19.2', game: '1.19', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          - { mc: '1.18.2', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          # one jar for 1.18 and 1.18.1
+          - { mc: '1.18.1', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          - { mc: '1.18.1', game: '1.18', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          - { mc: '1.17.1', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          - { mc: '1.17', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          - { mc: '1.16.5', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          - { mc: '1.16.5', game: '1.16.4', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          - { mc: '1.16.5', game: '1.16.2', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          - { mc: '1.16.1', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          - { mc: '1.16.1', game: '1.16', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          - { mc: '1.15.2', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          - { mc: '1.15.2', game: '1.15', dir: obi-old, java: '21', shaders: false, task: runLegacyTest }
+          - { mc: '26.4', dir: obi-26, java: '25', shaders: true }
+          # the 1.0.6 sky pass for shader packs, to see whether it breaks the text
+          - { mc: '26.4', dir: obi-26, java: '25', shaders: true, shadersky: true }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Virtual screen and software OpenGL
+        # the Ubuntu mirrors fail now and then: retry, and a failing extra package list does not stop the install
+        run: |
+          for i in 1 2 3; do
+            sudo apt-get -o Acquire::Retries=3 update -qq || true
+            if sudo apt-get -o Acquire::Retries=3 install -y -qq xvfb mesa-utils libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libvulkan1 > /dev/null; then exit 0; fi
+            sleep 30
+          done
+          exit 1
+      - name: Sodium, Iris and a shader pack from Modrinth
+        if: matrix.shaders
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/extra" "$RUNNER_TEMP/packs"
+          get() { # project, game version, loader filter, target dir
+            url=$(curl -sfG "https://api.modrinth.com/v2/project/$1/version" --data-urlencode "game_versions=[\"$2\"]" $3 | jq -r '.[0].files[] | select(.primary) | .url' | head -1)
+            [ -n "$url" ] || { echo "no $1 for $2"; return 1; }
+            echo "$1: $url"; curl -sfL -o "$4/$(basename "$url")" "$url"
+          }
+          get sodium ${{ matrix.mc }} '--data-urlencode loaders=["fabric"]' "$RUNNER_TEMP/extra"
+          get iris ${{ matrix.mc }} '--data-urlencode loaders=["fabric"]' "$RUNNER_TEMP/extra"
+          url=$(curl -sf "https://api.modrinth.com/v2/project/complementary-reimagined/version" | jq -r '.[0].files[] | select(.primary) | .url' | head -1)
+          curl -sfL -o "$RUNNER_TEMP/packs/complementary.zip" "$url"
+          ls -l "$RUNNER_TEMP/extra" "$RUNNER_TEMP/packs"
+          echo "EXTRA=-Pextra=$RUNNER_TEMP/extra" >> "$GITHUB_ENV"
+          echo "ONYX_SHADERS=$RUNNER_TEMP/packs/complementary.zip" >> "$GITHUB_ENV"
+      - name: Game test
+        shell: bash
+        working-directory: mods/${{ matrix.dir }}
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          OBI_SHADERSKY: ${{ matrix.shadersky && '1' || '' }}
+          MESA_GL_VERSION_OVERRIDE: '4.5'
+        run: |
+          # Mojang's asset host drops connections now and then: fetch the assets first, with retries
+          for i in 1 2 3 4; do
+            bash gradlew downloadAssets -Pmc=${{ matrix.mc }} ${{ matrix.game && format('-Pgame={0}', matrix.game) || '' }} $EXTRA --console=plain -q && break
+            echo "::warning::downloadAssets attempt $i failed"; sleep $((i * 20))
+          done
+          timeout 45m xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render -noreset" bash gradlew ${{ matrix.task || 'runClientGameTest' }} -Pmc=${{ matrix.mc }} ${{ matrix.game && format('-Pgame={0}', matrix.game) || '' }} $EXTRA --console=plain 2>&1 | tee "$RUNNER_TEMP/game.log" | grep -E "OBI|ERROR|Exception|FAILED|BUILD" | head -300
+          exit ${PIPESTATUS[0]}
+      - name: Pictures and log into a draft release
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="gametest-${{ matrix.game || matrix.mc }}-${{ matrix.shaders && 'shaders' || 'plain' }}${{ matrix.shadersky && '-shadersky' || '' }}"
+          find mods/${{ matrix.dir }} -path '*run*' -name '*.png' -newer mods/${{ matrix.dir }}/build.gradle | head -100 > files.txt || true
+          cat files.txt
+          zip -j -q "$name.zip" $(cat files.txt) "$RUNNER_TEMP/game.log" $(find mods/${{ matrix.dir }} -path '*run*/logs/latest.log' | head -1) || true
+          tag="gametest-$GITHUB_RUN_NUMBER"
+          # the release API sometimes answers 403 for a while: a few tries with a pause
+          ok=
+          for try in 1 2 3 4 5; do
+            gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Game test $GITHUB_RUN_NUMBER" --notes "Screenshots from the CI game test of $GITHUB_SHA" || true
+            if gh release upload "$tag" "$name.zip" --clobber; then ok=1; break; fi
+            sleep $((try * 20))
+          done
+          [ -n "$ok" ] || echo "::warning::release upload failed, the pictures are in the run's artifacts"
+          echo "ZIPNAME=$name" >> "$GITHUB_ENV"
+      # second way to the pictures: the release API sometimes refuses the workflow token (HTTP 403)
+      - name: Pictures and log as run artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ZIPNAME }}
+          path: ${{ env.ZIPNAME }}.zip
+          retention-days: 14
+          if-no-files-found: ignore

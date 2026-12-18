@@ -1,0 +1,22 @@
+node_modules/
+dist/
+target/
+.env*
+*.log
+*.part
+.DS_Store
+test-results/
+playwright-report/
+.build-tools/
+artifacts/
+apps/launcher/src-tauri/gen/
+apps/launcher/src-tauri/resources/*.gguf
+# world films for the in-game menu (made from the recordings by scripts/make-films.mjs)
+apps/launcher/src-tauri/resources/films/
+# live menu scenes (scripts/scenes/build-scenes.mjs from the Flashback recordings and the world)
+apps/launcher/src-tauri/resources/scenes/
+services/social-worker/.wrangler/
+# website: pictures and models made by scripts/website-assets.mjs
+apps/website/site/pics/
+apps/website/site/models/
+apps/website/.wrangler/

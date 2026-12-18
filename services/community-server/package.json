@@ -1,0 +1,10 @@
+{
+  "name": "@obi/community-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kleiner selbst-hostbarer Chat-Server für den OBI-Client (ohne Zusatzpakete).",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "bin": { "obi-community-server": "./server.mjs" },
+  "scripts": { "start": "node server.mjs" }
+}

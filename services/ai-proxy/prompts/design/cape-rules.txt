@@ -1,0 +1,5 @@
+CAPE fields (cape on the player's back, shown only on this client; Minecraft cape texture, the outside is 10 px wide and 16 px high):
+style: gradient (a at the top → b at the bottom), stars (small white stars on the gradient), waves (light wave pattern), split (left half a, right half b).
+a, b: the two background color names.
+art: own pixel art on the outside: 16 rows of 10 chars, "." = background shows through, "1"-"4" = palette color. Row 1 is the top (near the shoulders). Draw a clear motif that reads from a distance (moon, flame, wave, lightning, wings, star, flower, sword silhouette, letters only if the user typed them). Creatures seen from the front or back are symmetric: mirror the left 5 columns to the right 5. Use the whole height; outlines with color 3 help. palette = 4 "#rrggbb" colors. When the wish is only colors or a simple style, art and palette are null.
+Never draw logos, names or emblems of other clients, brands, teams or famous people.

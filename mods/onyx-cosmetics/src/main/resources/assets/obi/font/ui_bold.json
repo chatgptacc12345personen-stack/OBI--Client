@@ -1,0 +1,32 @@
+{
+  "providers": [
+    {
+      "type": "space",
+      "advances": {
+        " ": 3.4,
+        "‌": 0
+      }
+    },
+    {
+      "type": "bitmap",
+      "file": "obi:font/ui_bold.png",
+      "height": 12,
+      "ascent": 9,
+      "chars": [
+        " !\"#$%&'()*+,-./",
+        "0123456789:;<=>?",
+        "@ABCDEFGHIJKLMNO",
+        "PQRSTUVWXYZ[\\]^_",
+        "`abcdefghijklmno",
+        "pqrstuvwxyz{|}~Ä",
+        "ÖÜäöüßéèêàâáçñíó",
+        "úôûëïÉÈÀÇ·…–—„“”",
+        "‘’«»€°×→←↑↓•✓\u0000\u0000\u0000"
+      ]
+    },
+    {
+      "type": "reference",
+      "id": "minecraft:default"
+    }
+  ]
+}

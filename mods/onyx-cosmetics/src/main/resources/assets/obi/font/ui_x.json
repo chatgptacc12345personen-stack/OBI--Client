@@ -1,0 +1,28 @@
+{
+  "providers": [
+    {
+      "type": "space",
+      "advances": {
+        " ": 13.6,
+        "‌": 0
+      }
+    },
+    {
+      "type": "bitmap",
+      "file": "obi:font/ui.png",
+      "height": 48,
+      "ascent": 36,
+      "chars": [
+        " !\"#$%&'()*+,-./",
+        "0123456789:;<=>?",
+        "@ABCDEFGHIJKLMNO",
+        "PQRSTUVWXYZ[\\]^_",
+        "`abcdefghijklmno",
+        "pqrstuvwxyz{|}~Ä",
+        "ÖÜäöüßéèêàâáçñíó",
+        "úôûëïÉÈÀÇ·…–—„“”",
+        "‘’«»€°×→←↑↓•✓\u0000\u0000\u0000"
+      ]
+    }
+  ]
+}

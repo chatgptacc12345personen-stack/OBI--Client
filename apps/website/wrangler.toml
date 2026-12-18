@@ -1,0 +1,9 @@
+# The website (static files only). Deploy: npx wrangler deploy
+name = "obi-client"
+# the OBI Cloudflare account only
+account_id = "40d027aa12cb5d19150abdcd9ecbc0f1"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[assets]
+directory = "./site"

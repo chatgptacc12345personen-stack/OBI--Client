@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title data-en="Cosmetics for OBI">Cosmetics für OBI</title>
+<meta name="description" content="818 Cosmetics für Minecraft in 3D anprobieren: Flügel, Umhänge, Heiligenscheine, Begleiter und ganze Outfits.">
+<meta name="theme-color" content="#08070b">
+<meta property="og:title" content="Cosmetics für OBI">
+<meta property="og:description" content="818 Cosmetics für Minecraft in 3D anprobieren: Flügel, Umhänge, Heiligenscheine, Begleiter und ganze Outfits.">
+<meta property="og:image" content="img/lobby-amethyst.webp">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css">
+<script type="module" src="js/shop.js"></script>
+</head>
+<body>
+<header class="nav"><div class="wrap">
+  <a class="logo" href="index.html" aria-label="OBI Client"><img src="img/logo.svg" alt="" width="26" height="26">OBI</a>
+  <nav id="menu">
+    <a href="cosmetics.html" aria-current="page">Cosmetics</a>
+    <a href="premium.html"><span data-en="Premium and tokens">Premium und Tokens</span></a>
+    <a href="bewertungen.html"><span data-en="Reviews">Bewertungen</span></a>
+    <a href="updates.html"><span data-en="New">Neu</span></a>
+    <a href="malware.html">Malware?</a>
+    <a class="" href="https://discord.gg/fTryNxRzvh" rel="noopener">Discord</a>
+  </nav>
+  <div class="tools">
+    <button class="lang" type="button">EN</button>
+    <a class="button little" href="premium.html" data-en="Download">Laden</a>
+    <button class="menu-button" type="button" aria-label="Menü" data-en-label="Menu" aria-expanded="false" aria-controls="menu"></button>
+  </div>
+</div></header>
+<main class="shop"><div class="wrap">
+  <div class="columns">
+    <section class="shelf" style="padding:0" aria-label="Cosmetics">
+      <h1>Cosmetics</h1>
+      <p class="lead" data-en="Pick something and your figure puts it on. You buy it in the game, in the wardrobe.">Such dir etwas aus, und deine Figur zieht es an. Kaufen kannst du es im Spiel in der Garderobe.</p>
+      <div class="filters">
+        <div id="slots"></div>
+      </div>
+      <div class="finder">
+        <input id="search" type="search" placeholder="Suchen, zum Beispiel Drache" data-en-hint="Search, for example dragon" aria-label="Suchen" data-en-label="Search" autocomplete="off">
+        <div class="pills" id="tiers">
+          <button type="button" data-tier="" data-en="All">Alle</button>
+          <button type="button" data-tier="f" data-en="Free">Gratis</button>
+          <button type="button" data-tier="p">Premium</button>
+          <button type="button" data-tier="t">Tokens</button>
+        </div>
+      </div>
+      <p class="small" id="count" role="status"></p>
+      <div id="grid"></div>
+      <div id="end"></div>
+    </section>
+    <aside class="look late" aria-label="Deine Figur" data-en-label="Your figure">
+      <button id="handle" type="button" aria-expanded="false"><b data-en="Your figure">Deine Figur</b></button>
+      <div class="stage">
+        <canvas id="figure" tabindex="0" role="img" aria-label="Deine Figur in 3D. Zum Drehen ziehen." data-en-label="Your figure in 3D. Drag to turn."></canvas>
+        <label class="own"><span data-en="Your skin">Dein Skin</span><input id="skin" type="file" accept="image/png"></label>
+      </div>
+      <div class="details">
+        <h2 id="title"></h2>
+        <p id="sum"></p>
+        <p id="note" role="status"></p>
+        <ul id="worn"></ul>
+        <div class="row">
+          <a class="button" id="buy" href="kauf.html" data-en="Get it">Holen</a>
+          <button class="button quiet" id="share" type="button" data-en="Share">Teilen</button>
+          <button class="button quiet" id="clear" type="button" data-en="Take off">Ausziehen</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div></main>
+<footer><div class="wrap">
+  <p data-en="OBI is not an official Minecraft product. It is not approved by or associated with Mojang or Microsoft.">OBI ist kein offizielles Minecraft-Produkt und wurde nicht von Mojang oder Microsoft genehmigt oder mit ihnen verbunden.</p>
+  <nav><a href="malware.html" data-en="Malware?">Malware?</a><a href="rechtliches.html#impressum" data-en="Legal notice">Impressum</a><a href="rechtliches.html#datenschutz" data-en="Privacy">Datenschutz</a></nav>
+  <nav class="social"><a href="https://discord.gg/fTryNxRzvh" rel="noopener" target="_blank">Discord</a><a href="https://www.tiktok.com/@obiclient" rel="noopener" target="_blank">TikTok</a><a href="https://www.youtube.com/@OBIClient" rel="noopener" target="_blank">YouTube</a><a href="https://www.instagram.com/obiclient" rel="noopener" target="_blank">Instagram</a></nav>
+</div></footer>
+</body>
+</html>

@@ -1,0 +1,140 @@
+{
+  "type": "object",
+  "properties": {
+    "changes": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 40,
+            "items": {
+              "enum": [
+                "crystal",
+                "totem",
+                "anchor",
+                "obsidian",
+                "crying",
+                "glowstone",
+                "gapple",
+                "pearl",
+                "xp",
+                "cobweb",
+                "tnt",
+                "shield",
+                "elytra",
+                "rocket",
+                "bow",
+                "arrow",
+                "wind",
+                "rod",
+                "netherite",
+                "diamond",
+                "sword",
+                "axe",
+                "pickaxe",
+                "shovel",
+                "spear",
+                "mace",
+                "trident",
+                "crossbow",
+                "enderchest",
+                "fire",
+                "anvil",
+                "steak",
+                "carrot",
+                "chorus",
+                "hearts",
+                "absorb",
+                "food",
+                "hotbar"
+              ]
+            }
+          },
+          "reset": {
+            "type": "boolean"
+          },
+          "style": {
+            "enum": [
+              "classic",
+              "fade",
+              "neon",
+              "frame",
+              "galaxy",
+              "magma",
+              "facet",
+              "metal",
+              "waves",
+              "rainbow",
+              "stripes",
+              "checker",
+              "mosaic",
+              "frost",
+              "shadow",
+              "comic",
+              "pastel",
+              "clean",
+              "glass",
+              "glow",
+              "carbon",
+              "hex",
+              "marble",
+              "camo",
+              "dots",
+              "scales",
+              "aurora",
+              "plasma",
+              "split",
+              "ember",
+              "chrome",
+              "dither",
+              "e_heart",
+              "e_star",
+              "e_bolt",
+              "e_skull",
+              "e_crown",
+              "e_smile",
+              "e_gem",
+              "e_sword",
+              "e_moon",
+              "e_eye",
+              "e_cross",
+              "e_flower"
+            ]
+          },
+          "c1": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "c2": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "move": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "reset",
+          "style",
+          "c1",
+          "c2",
+          "move"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "reply": {
+      "type": "string",
+      "maxLength": 280
+    }
+  },
+  "required": [
+    "changes",
+    "reply"
+  ],
+  "additionalProperties": false
+}

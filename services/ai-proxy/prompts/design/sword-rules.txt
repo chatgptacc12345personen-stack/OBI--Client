@@ -1,0 +1,9 @@
+SWORD fields:
+blade: classic, long, broad (heavy/two-handed), katana, sabre (curved), scimitar (strongly curved, wide tip), rapier (very thin), cleaver, serrated (saw teeth), leaf, flame (wavy), falchion, dagger
+length: short, normal, long, huge. width: thin, normal, wide
+bladeMaterial: steel, darksteel, gold, copper, diamond, crystal (glassy), obsidian, netherite, bone, wood, stone, ice, lava (glowing cracks), energy (laser blade)
+hiltMaterial (guard and pommel): steel, darksteel, gold, copper, wood, bone, obsidian, netherite, diamond
+guard: none, cross, curved, wings, disc (tsuba), crescent, spiked, ornate. grip: leather, cord, wood, metal, bone
+pommel: none, round, gem, spike, ring, disc, claw
+engraving: none, runes, flames, stripes, damascus, cracks, circuit, frost, waves. glow: none, soft, strong
+colors: blade, edge, guard, grip, gem, glow

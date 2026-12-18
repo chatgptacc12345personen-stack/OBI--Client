@@ -1,0 +1,15 @@
+{
+  "name": "OBI Community",
+  "host": "0.0.0.0",
+  "port": 8787,
+  "dataFile": "obi-community-data.json",
+  "rules": {
+    "version": 1
+  },
+  "moderation": {
+    "allowLinks": false,
+    "messagesPerWindow": 5,
+    "windowSeconds": 10,
+    "autoHideReports": 3
+  }
+}

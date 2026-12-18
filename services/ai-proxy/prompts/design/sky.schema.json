@@ -1,0 +1,279 @@
+{
+  "type": "object",
+  "properties": {
+    "mood": {
+      "enum": [
+        "clear_day",
+        "golden_hour",
+        "sunset",
+        "twilight",
+        "starry_night",
+        "deep_space",
+        "storm",
+        "pastel_dream",
+        "alien",
+        "desert_haze",
+        "arctic",
+        "toxic",
+        "inferno",
+        "void",
+        "ocean",
+        "sakura",
+        "dawn",
+        "cosmic",
+        "blood_moon",
+        "mint",
+        "candy",
+        "noir",
+        "emerald_dusk",
+        "royal"
+      ]
+    },
+    "tint": {
+      "$ref": "#/$defs/c"
+    },
+    "horizon": {
+      "$ref": "#/$defs/c"
+    },
+    "aurora": {
+      "enum": [
+        "none",
+        "soft",
+        "strong"
+      ]
+    },
+    "auroraColors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/n"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "stars": {
+      "enum": [
+        "none",
+        "few",
+        "many"
+      ]
+    },
+    "milkyway": {
+      "type": "boolean"
+    },
+    "sun": {
+      "type": "boolean"
+    },
+    "moon": {
+      "type": "boolean"
+    },
+    "clouds": {
+      "type": "boolean"
+    },
+    "planets": {
+      "type": "boolean"
+    },
+    "nebula": {
+      "type": "boolean"
+    },
+    "meteors": {
+      "enum": [
+        "none",
+        "few",
+        "many"
+      ]
+    },
+    "palette": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        }
+      ]
+    },
+    "auroraRgb": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      ]
+    },
+    "auroraFlow": {
+      "enum": [
+        "up",
+        "across"
+      ]
+    },
+    "objects": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "enum": [
+                  "black_hole",
+                  "galaxy",
+                  "comet",
+                  "star"
+                ]
+              },
+              "az": {
+                "type": "number"
+              },
+              "el": {
+                "type": "number"
+              },
+              "size": {
+                "type": "number"
+              },
+              "color": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "color2": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "tilt": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "type",
+              "az",
+              "el",
+              "size",
+              "color",
+              "color2",
+              "tilt"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ]
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 24
+    },
+    "reply": {
+      "type": "string",
+      "maxLength": 280
+    },
+    "lookup": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "maxLength": 80
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "c": {
+      "enum": [
+        "default",
+        "red",
+        "crimson",
+        "orange",
+        "gold",
+        "yellow",
+        "lime",
+        "green",
+        "emerald",
+        "teal",
+        "cyan",
+        "sky",
+        "blue",
+        "navy",
+        "purple",
+        "violet",
+        "pink",
+        "magenta",
+        "white",
+        "silver",
+        "gray",
+        "black",
+        "brown",
+        "bronze",
+        "copper"
+      ]
+    },
+    "n": {
+      "enum": [
+        "red",
+        "crimson",
+        "orange",
+        "gold",
+        "yellow",
+        "lime",
+        "green",
+        "emerald",
+        "teal",
+        "cyan",
+        "sky",
+        "blue",
+        "navy",
+        "purple",
+        "violet",
+        "pink",
+        "magenta",
+        "white",
+        "silver",
+        "gray",
+        "black",
+        "brown",
+        "bronze",
+        "copper"
+      ]
+    }
+  },
+  "required": [
+    "mood",
+    "tint",
+    "horizon",
+    "aurora",
+    "auroraColors",
+    "stars",
+    "milkyway",
+    "sun",
+    "moon",
+    "clouds",
+    "planets",
+    "nebula",
+    "meteors",
+    "palette",
+    "auroraRgb",
+    "auroraFlow",
+    "objects",
+    "name",
+    "reply",
+    "lookup"
+  ]
+}

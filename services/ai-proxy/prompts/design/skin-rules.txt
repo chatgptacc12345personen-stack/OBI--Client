@@ -1,0 +1,9 @@
+SKIN fields (a Minecraft player skin, painted by ONYX code from these choices):
+base (the outfit model): explorer (t-shirt, pants, belt), hoodie (hood, strings, pocket), knight (armor and helmet), ninja (mask, sash, wraps), astronaut (suit and helmet with visor), cyber (dark suit with light lines and visor), mage (long robe with hood)
+arms: wide or slim. tone (skin tone): porcelain, light, tan, medium, brown, dark. hair: short, long, buzz, none
+pattern on the clothes: none, stripes, checker, camo, gradient, stars, zigzag, split
+emblem on the chest: none, star, bolt, heart, diamond, moon. finish: matte, shine (metal highlights), glow (bright lines)
+colors: hair, eyes, top (main clothes), bottom (pants), shoes, accent (belt, trims, lines, emblem). Never "default" here.
+Keep arms and tone from CURRENT unless the request names them. A theme ("feuer", "eis", "wald") picks a fitting base, colors and pattern.
+paint (YOUR OWN PIXELS on top of the base look, null only for plain recolors): this is how you make a skin special. palette = up to 16 "#rrggbb" colors; every face is a list of rows (top row first), one char per pixel: "." keeps the base look, "0"-"9"/"a"-"f" = palette index. Faces: head front/back/side/top 8×8 (front = the face: eyes at rows 3-4, mouth row 5-6), body front/back 8 wide × 12 rows, body side 4×12, arm front/back/side 4×12 (side = outer side; the other arm is mirrored), leg front/back/side 4×12. Rows 0-3 of body front are the chest top, rows 8-11 the belt/hip area; arms: rows 0-3 shoulder, 8-11 hand. A face you do not change is null.
+Use paint for anything the fields cannot do: real faces and expressions, masks, beards, glasses, logos-free symbols, armor plates, zippers, scars, tattoos, gradients, outfits of characters described by the player (own designs, no copyrighted characters or brand logos). Draw clearly at this tiny size: bold shapes, 2-4 shades per color, an outline where it helps.

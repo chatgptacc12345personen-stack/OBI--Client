@@ -1,0 +1,21 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "obi:font/display_light.png",
+      "height": 48,
+      "ascent": 36,
+      "chars": [
+        " !\"#$%&'()*+,-./",
+        "0123456789:;<=>?",
+        "@ABCDEFGHIJKLMNO",
+        "PQRSTUVWXYZ[\\]^_",
+        "`abcdefghijklmno",
+        "pqrstuvwxyz{|}~Ä",
+        "ÖÜäöüßéèêàâáçñíó",
+        "úôûëïÉÈÀÇ·…–—„“”",
+        "‘’«»€°×→←↑↓•✓\u0000\u0000\u0000"
+      ]
+    }
+  ]
+}

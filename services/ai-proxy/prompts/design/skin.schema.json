@@ -1,0 +1,447 @@
+{
+  "type": "object",
+  "properties": {
+    "base": {
+      "enum": [
+        "explorer",
+        "hoodie",
+        "knight",
+        "ninja",
+        "astronaut",
+        "cyber",
+        "mage"
+      ]
+    },
+    "arms": {
+      "enum": [
+        "wide",
+        "slim"
+      ]
+    },
+    "tone": {
+      "enum": [
+        "porcelain",
+        "light",
+        "tan",
+        "medium",
+        "brown",
+        "dark"
+      ]
+    },
+    "hair": {
+      "enum": [
+        "short",
+        "long",
+        "buzz",
+        "none"
+      ]
+    },
+    "pattern": {
+      "enum": [
+        "none",
+        "stripes",
+        "checker",
+        "camo",
+        "gradient",
+        "stars",
+        "zigzag",
+        "split"
+      ]
+    },
+    "emblem": {
+      "enum": [
+        "none",
+        "star",
+        "bolt",
+        "heart",
+        "diamond",
+        "moon"
+      ]
+    },
+    "finish": {
+      "enum": [
+        "matte",
+        "shine",
+        "glow"
+      ]
+    },
+    "colors": {
+      "type": "object",
+      "properties": {
+        "hair": {
+          "$ref": "#/$defs/n"
+        },
+        "eyes": {
+          "$ref": "#/$defs/n"
+        },
+        "top": {
+          "$ref": "#/$defs/n"
+        },
+        "bottom": {
+          "$ref": "#/$defs/n"
+        },
+        "shoes": {
+          "$ref": "#/$defs/n"
+        },
+        "accent": {
+          "$ref": "#/$defs/n"
+        }
+      },
+      "required": [
+        "hair",
+        "eyes",
+        "top",
+        "bottom",
+        "shoes",
+        "accent"
+      ],
+      "additionalProperties": false
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 24
+    },
+    "paint": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "palette": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              }
+            },
+            "head": {
+              "type": "object",
+              "properties": {
+                "front": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "array",
+                      "minItems": 8,
+                      "maxItems": 8,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[.0-9a-f]{8}$"
+                      }
+                    }
+                  ]
+                },
+                "back": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "array",
+                      "minItems": 8,
+                      "maxItems": 8,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[.0-9a-f]{8}$"
+                      }
+                    }
+                  ]
+                },
+                "side": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "array",
+                      "minItems": 8,
+                      "maxItems": 8,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[.0-9a-f]{8}$"
+                      }
+                    }
+                  ]
+                },
+                "top": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "array",
+                      "minItems": 8,
+                      "maxItems": 8,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[.0-9a-f]{8}$"
+                      }
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "front",
+                "back",
+                "side",
+                "top"
+              ],
+              "additionalProperties": false
+            },
+            "body": {
+              "type": "object",
+              "properties": {
+                "front": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "array",
+                      "minItems": 12,
+                      "maxItems": 12,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[.0-9a-f]{8}$"
+                      }
+                    }
+                  ]
+                },
+                "back": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "array",
+                      "minItems": 12,
+                      "maxItems": 12,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[.0-9a-f]{8}$"
+                      }
+                    }
+                  ]
+                },
+                "side": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "array",
+                      "minItems": 12,
+                      "maxItems": 12,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[.0-9a-f]{4}$"
+                      }
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "front",
+                "back",
+                "side"
+              ],
+              "additionalProperties": false
+            },
+            "arm": {
+              "type": "object",
+              "properties": {
+                "front": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "array",
+                      "minItems": 12,
+                      "maxItems": 12,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[.0-9a-f]{4}$"
+                      }
+                    }
+                  ]
+                },
+                "back": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "array",
+                      "minItems": 12,
+                      "maxItems": 12,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[.0-9a-f]{4}$"
+                      }
+                    }
+                  ]
+                },
+                "side": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "array",
+                      "minItems": 12,
+                      "maxItems": 12,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[.0-9a-f]{4}$"
+                      }
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "front",
+                "back",
+                "side"
+              ],
+              "additionalProperties": false
+            },
+            "leg": {
+              "type": "object",
+              "properties": {
+                "front": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "array",
+                      "minItems": 12,
+                      "maxItems": 12,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[.0-9a-f]{4}$"
+                      }
+                    }
+                  ]
+                },
+                "back": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "array",
+                      "minItems": 12,
+                      "maxItems": 12,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[.0-9a-f]{4}$"
+                      }
+                    }
+                  ]
+                },
+                "side": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "array",
+                      "minItems": 12,
+                      "maxItems": 12,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[.0-9a-f]{4}$"
+                      }
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "front",
+                "back",
+                "side"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "palette",
+            "head",
+            "body",
+            "arm",
+            "leg"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "reply": {
+      "type": "string",
+      "maxLength": 280
+    },
+    "lookup": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "maxLength": 80
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "n": {
+      "enum": [
+        "red",
+        "crimson",
+        "orange",
+        "gold",
+        "yellow",
+        "lime",
+        "green",
+        "emerald",
+        "teal",
+        "cyan",
+        "sky",
+        "blue",
+        "navy",
+        "purple",
+        "violet",
+        "pink",
+        "magenta",
+        "white",
+        "silver",
+        "gray",
+        "black",
+        "brown",
+        "bronze",
+        "copper"
+      ]
+    }
+  },
+  "required": [
+    "base",
+    "arms",
+    "tone",
+    "hair",
+    "pattern",
+    "emblem",
+    "finish",
+    "colors",
+    "name",
+    "paint",
+    "reply",
+    "lookup"
+  ]
+}

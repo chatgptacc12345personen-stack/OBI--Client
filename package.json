@@ -1,0 +1,21 @@
+{
+  "name": "onyx-client",
+  "version": "1.0.7",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/launcher"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w apps/launcher",
+    "build": "npm run build -w apps/launcher",
+    "desktop": "npm run tauri -w apps/launcher -- dev",
+    "desktop:build": "npm run tauri -w apps/launcher -- build --no-bundle",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "prettier": "^3.10.1",
+    "vitest": "^4.0.0"
+  }
+}

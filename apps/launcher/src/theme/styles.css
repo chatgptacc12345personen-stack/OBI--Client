@@ -1,0 +1,418 @@
+/* ==========================================================================
+   OBI launcher styles. Set on <html data-ui="…"> from settings.uiStyle.
+   Obsidian (default) lives in onyx.css; each style here only swaps tokens and
+   a few shapes. Accent color and world stay independent. Nothing loops.
+   ========================================================================== */
+
+/* ---------- Carbon: flat graphite, sharp corners, no gloss ---------------- */
+:root[data-ui="carbon"] {
+  --void: #070708;
+  --basalt: #121214;
+  --basalt-2: #1c1c20;
+  --seam: rgb(255 255 255 / 0.07);
+  --seam-2: rgb(255 255 255 / 0.14);
+  --bone: #ededef;
+  --ash: #a0a0a8;
+  --dim: #6b6b73;
+  --surface: rgb(18 18 20 / 0.94);
+  --gloss: linear-gradient(transparent, transparent);
+  --rail-bg: #0c0c0e;
+  --dock-bg: rgb(16 16 18 / 0.92);
+  --chip-bg: rgb(255 255 255 / 0.025);
+  --r-panel: 8px;
+  --r-ctl: 6px;
+  --display: "Instrument Sans Variable", "Segoe UI", system-ui, sans-serif;
+}
+:root[data-ui="carbon"] .launch {
+  --cut: 0px;
+  border-radius: 6px;
+  background: var(--accent);
+}
+:root[data-ui="carbon"] .tabs,
+:root[data-ui="carbon"] .creation-types,
+:root[data-ui="carbon"] .dock,
+:root[data-ui="carbon"] .dialog {
+  border-radius: 8px;
+}
+:root[data-ui="carbon"] .tabs button,
+:root[data-ui="carbon"] .creation-types button {
+  border-radius: 5px;
+}
+:root[data-ui="carbon"] .area-heading h1 {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* ---------- Nebula: soft, round, glowing accent haze ----------------------- */
+:root[data-ui="nebula"] {
+  --basalt: #140f20;
+  --basalt-2: #1f182e;
+  --seam: color-mix(in oklab, var(--accent) 16%, transparent);
+  --seam-2: color-mix(in oklab, var(--accent) 30%, transparent);
+  --surface: color-mix(in oklab, var(--accent) 7%, rgb(16 12 26 / 0.8));
+  --gloss: radial-gradient(120% 90% at 0% 0%, color-mix(in oklab, var(--accent) 14%, transparent), transparent 60%);
+  --rail-bg: radial-gradient(140% 60% at 0% 0%, color-mix(in oklab, var(--accent) 16%, transparent), transparent 70%), #0b0812;
+  --dock-bg: color-mix(in oklab, var(--accent) 8%, rgb(14 10 22 / 0.7));
+  --chip-bg: color-mix(in oklab, var(--accent) 6%, transparent);
+  --r-panel: 28px;
+  --r-ctl: 16px;
+}
+:root[data-ui="nebula"] .launch {
+  --cut: 0px;
+  border-radius: 999px;
+  box-shadow: 0 10px 40px -12px var(--accent);
+}
+:root[data-ui="nebula"] .tabs,
+:root[data-ui="nebula"] .creation-types {
+  border-radius: 999px;
+}
+:root[data-ui="nebula"] .tabs button,
+:root[data-ui="nebula"] .creation-types button {
+  border-radius: 999px;
+}
+:root[data-ui="nebula"] .dock,
+:root[data-ui="nebula"] .dialog {
+  border-radius: 30px;
+}
+:root[data-ui="nebula"] .glass {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 20px 60px -30px color-mix(in oklab, var(--accent) 60%, transparent);
+}
+
+/* ---------- Kristall / Crystal: frosted glass, bright edges --------------- */
+:root[data-ui="crystal"] {
+  --seam: rgb(255 255 255 / 0.13);
+  --seam-2: rgb(255 255 255 / 0.24);
+  --surface: rgb(22 22 34 / 0.42);
+  --gloss: linear-gradient(160deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.015) 45%, rgb(255 255 255 / 0.04));
+  --rail-bg: linear-gradient(180deg, rgb(20 20 30 / 0.55), rgb(10 10 16 / 0.7));
+  --dock-bg: rgb(24 24 36 / 0.38);
+  --chip-bg: rgb(255 255 255 / 0.06);
+  --r-panel: 22px;
+}
+:root[data-ui="crystal"] .glass,
+:root[data-ui="crystal"] .rail {
+  backdrop-filter: blur(26px) saturate(1.4);
+}
+:root[data-ui="crystal"] .glass {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 0 0 1px rgb(255 255 255 / 0.03);
+}
+/* "Unschärfe" off in the settings: keep it readable without blur */
+:root[data-ui="crystal"] .no-blur .glass,
+:root[data-ui="crystal"] .no-blur .rail {
+  backdrop-filter: none;
+  --surface: rgb(22 22 34 / 0.88);
+}
+
+/* ---------- Block: blocky, square, hard pixel shadows --------------------- */
+:root[data-ui="block"] {
+  --void: #0a0a0c;
+  --basalt: #16151a;
+  --basalt-2: #232129;
+  --seam: rgb(255 255 255 / 0.16);
+  --seam-2: rgb(255 255 255 / 0.3);
+  --surface: #17161c;
+  --gloss: linear-gradient(180deg, rgb(255 255 255 / 0.06) 0 2px, transparent 2px);
+  --rail-bg: #0f0e13;
+  --dock-bg: #15141a;
+  --chip-bg: #121116;
+  --r-panel: 0px;
+  --r-ctl: 0px;
+  --display: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+:root[data-ui="block"] .glass,
+:root[data-ui="block"] .dock,
+:root[data-ui="block"] .dialog {
+  border-width: 2px;
+  border-radius: 0;
+  box-shadow: 4px 4px 0 rgb(0 0 0 / 0.7);
+}
+:root[data-ui="block"] .tabs,
+:root[data-ui="block"] .creation-types,
+:root[data-ui="block"] .tabs button,
+:root[data-ui="block"] .creation-types button,
+:root[data-ui="block"] .quiet-button {
+  border-radius: 0;
+}
+:root[data-ui="block"] .launch {
+  /* stepped pixel corners instead of the cut gem */
+  --s: 4px;
+  clip-path: polygon(
+    0 calc(var(--s) * 2), var(--s) calc(var(--s) * 2), var(--s) var(--s), calc(var(--s) * 2) var(--s), calc(var(--s) * 2) 0,
+    calc(100% - var(--s) * 2) 0, calc(100% - var(--s) * 2) var(--s), calc(100% - var(--s)) var(--s), calc(100% - var(--s)) calc(var(--s) * 2), 100% calc(var(--s) * 2),
+    100% calc(100% - var(--s) * 2), calc(100% - var(--s)) calc(100% - var(--s) * 2), calc(100% - var(--s)) calc(100% - var(--s)), calc(100% - var(--s) * 2) calc(100% - var(--s)), calc(100% - var(--s) * 2) 100%,
+    calc(var(--s) * 2) 100%, calc(var(--s) * 2) calc(100% - var(--s)), var(--s) calc(100% - var(--s)), var(--s) calc(100% - var(--s) * 2), 0 calc(100% - var(--s) * 2)
+  );
+  background: var(--accent);
+  box-shadow: inset 0 -4px 0 rgb(0 0 0 / 0.28), inset 0 4px 0 rgb(255 255 255 / 0.25);
+}
+:root[data-ui="block"] .area-heading h1,
+:root[data-ui="block"] .brand span {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+:root[data-ui="block"] .nav-indicator {
+  border-radius: 0;
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+
+/* ---------- Kontrast / Contrast: maximum readability ---------------------- */
+:root[data-ui="contrast"] {
+  --void: #000;
+  --basalt: #000;
+  --basalt-2: #141414;
+  --seam: rgb(255 255 255 / 0.32);
+  --seam-2: rgb(255 255 255 / 0.6);
+  --bone: #fff;
+  --ash: #dedede;
+  --dim: #b5b5b5;
+  --surface: #000;
+  --gloss: linear-gradient(transparent, transparent);
+  --rail-bg: #000;
+  --dock-bg: #000;
+  --chip-bg: #000;
+  --accent-soft: color-mix(in oklab, var(--accent) 30%, transparent);
+  --accent-line: var(--accent);
+}
+:root[data-ui="contrast"] .glass,
+:root[data-ui="contrast"] .rail,
+:root[data-ui="contrast"] .dock {
+  backdrop-filter: none;
+}
+:root[data-ui="contrast"] :focus-visible {
+  outline-width: 3px;
+}
+:root[data-ui="contrast"] .tabs button.chosen,
+:root[data-ui="contrast"] .creation-types button.chosen {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+:root[data-ui="contrast"] .launch {
+  --cut: 0px;
+  border-radius: 8px;
+  background: var(--accent);
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* ---------- Style picker (Designs → Oberfläche) --------------------------- */
+.ui-styles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px;
+}
+.ui-style {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  text-align: left;
+  transition: border-color var(--t-fast), transform var(--t-fast) var(--ease-out);
+}
+.ui-style:hover {
+  border-color: var(--seam-2);
+}
+.ui-style.picked {
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 1px var(--accent-line);
+}
+.ui-style-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+}
+.ui-style-name svg {
+  color: var(--accent);
+}
+.ui-style p {
+  color: var(--ash);
+  font-size: 12.5px;
+}
+/* Miniature launcher drawn with the style's own values (set inline). */
+.ui-mini {
+  position: relative;
+  height: 118px;
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--m-void);
+  border: 1px solid var(--m-seam);
+}
+.ui-mini-rail {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  padding: 10px 7px;
+  background: var(--m-rail);
+  border-right: 1px solid var(--m-seam);
+}
+.ui-mini-rail i {
+  height: 6px;
+  border-radius: calc(var(--m-r) / 4);
+  background: var(--m-seam);
+}
+.ui-mini-rail i:first-child {
+  background: var(--accent);
+}
+.ui-mini-main {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 8px;
+  padding: 10px;
+}
+.ui-mini-panel {
+  border-radius: var(--m-r);
+  background: var(--m-surface);
+  border: var(--m-bw) solid var(--m-seam);
+  box-shadow: var(--m-shadow);
+}
+.ui-mini-play {
+  justify-self: end;
+  width: 70px;
+  height: 18px;
+  border-radius: var(--m-play-r);
+  background: var(--accent);
+  box-shadow: var(--m-shadow);
+}
+.ui-mini-panel span {
+  display: block;
+  width: 46%;
+  height: 6px;
+  margin: 9px;
+  border-radius: 3px;
+  background: var(--m-text);
+  opacity: 0.8;
+}
+
+/* ---------- Skin editor (Studio / Designs → Skins) ------------------------ */
+.skin-editor .design-chat {
+  max-height: 860px;
+}
+.skin-bases {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 6px;
+}
+.skin-base {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 10px 4px 8px;
+  border-radius: var(--r-ctl);
+  border: 1px solid var(--seam);
+  background: var(--chip-bg);
+  color: var(--ash);
+  font-size: 12px;
+  transition: border-color var(--t-fast), color var(--t-fast);
+}
+.skin-base:hover {
+  color: var(--bone);
+  border-color: var(--seam-2);
+}
+.skin-base.chosen {
+  color: var(--bone);
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+.skin-thumb {
+  width: 32px;
+  height: 64px;
+  image-rendering: pixelated;
+}
+.skin-stage {
+  position: relative;
+  display: grid;
+  min-height: 380px;
+}
+.skin-stage .preview3d {
+  min-height: 380px;
+}
+.skin-flat {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 0.35);
+  border: 1px solid var(--seam);
+  pointer-events: none;
+}
+.skin-flat canvas {
+  width: 96px;
+  height: 96px;
+  image-rendering: pixelated;
+  background: repeating-conic-gradient(rgb(255 255 255 / 0.06) 0 25%, transparent 0 50%) 0 0 / 12px 12px;
+}
+.skin-flat figcaption {
+  font-size: 10.5px;
+  color: var(--dim);
+}
+.skin-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px 0;
+  font-size: 12.5px;
+  color: var(--ash);
+}
+.skin-name input {
+  flex: 1;
+  max-width: 260px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--r-ctl);
+  border: 1px solid var(--seam);
+  background: var(--chip-bg);
+}
+.skin-live {
+  color: var(--ok);
+}
+.skin-saved {
+  display: grid;
+  gap: 4px;
+}
+.skin-saved .saved-row {
+  display: flex;
+  gap: 4px;
+}
+.skin-saved .saved-row .quiet-button:first-child {
+  flex: 1;
+  justify-content: flex-start;
+}
+.skin-editor .design-actions {
+  flex-wrap: wrap;
+}
+.skin-base .skin-thumb {
+  padding: 4px 8px;
+  box-sizing: content-box;
+  border-radius: 8px;
+  background: radial-gradient(circle at 50% 40%, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.03) 70%);
+}
+
+/* Signature details on Home / navigation */
+:root[data-ui="carbon"] .nav-indicator {
+  background: rgb(255 255 255 / 0.05);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+:root[data-ui="nebula"] .nav-indicator {
+  border-radius: 999px;
+  background: linear-gradient(90deg, color-mix(in oklab, var(--accent) 28%, transparent), color-mix(in oklab, var(--accent) 8%, transparent));
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+:root[data-ui="nebula"] .nav-item {
+  border-radius: 999px;
+}
+:root[data-ui="crystal"] .nav-indicator {
+  background: rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), inset 0 0 0 1px rgb(255 255 255 / 0.12);
+}
+:root[data-ui="contrast"] .nav-indicator {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+:root[data-ui="contrast"] .nav-item.active {
+  font-weight: 700;
+}

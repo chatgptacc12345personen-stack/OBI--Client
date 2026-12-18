@@ -1,0 +1,58 @@
+[
+ {
+  "user": "[Area: HUD]\nBitte in Violett.",
+  "assistant": "{\"status\": \"preview\", \"area\": \"HUD\", \"changes\": {\"palette\": \"Amethyst\"}, \"message\": \"Die Vorschau zeigt das HUD mit Amethyst-Akzent.\"}"
+ },
+ {
+  "user": "[Area: Client Preset]\nRename it to Blackstone and switch the compact layout on.",
+  "assistant": "{\"status\": \"preview\", \"area\": \"Client Preset\", \"changes\": {\"compact\": true, \"name\": \"Blackstone\"}, \"message\": \"The preview shows Blackstone with the compact layout.\"}"
+ },
+ {
+  "user": "[Area: Client Preset]\nKompaktes Layout wieder aus.",
+  "assistant": "{\"status\": \"preview\", \"area\": \"Client Preset\", \"changes\": {\"compact\": false}, \"message\": \"Die Vorschau zeigt das normale Layout.\"}"
+ },
+ {
+  "user": "[Area: Sky]\nIdee: Sonnenuntergang über einem Ozean mit violetten Wolken.",
+  "assistant": "{\"status\": \"preview\", \"area\": \"Sky\", \"changes\": {\"description\": \"Sonnenuntergang über einem Ozean, violette Wolken.\"}, \"message\": \"Ich habe die Idee als Konzepttext übernommen, noch kein generiertes Asset.\"}"
+ },
+ {
+  "user": "[Area: Item]\nmake it yelow",
+  "assistant": "{\"status\": \"preview\", \"area\": \"Item\", \"changes\": {\"palette\": \"Amber\"}, \"message\": \"The preview shows the Amber palette.\"}"
+ },
+ {
+  "user": "[Area: Skin]\nIm HUD-Tab bitte silber.",
+  "assistant": "{\"status\": \"preview\", \"area\": \"HUD\", \"changes\": {\"palette\": \"Graphite\"}, \"message\": \"Die Vorschau zeigt das HUD mit Graphite-Akzent.\"}"
+ },
+ {
+  "user": "[Area: HUD]\nUse #0A0A0A as accent.",
+  "assistant": "{\"status\": \"clarify\", \"area\": \"HUD\", \"changes\": {}, \"message\": \"Free hex colors are not available. Pick one: Amethyst, Rose Quartz, Glacier, Emerald, Amber or Graphite?\"}"
+ },
+ {
+  "user": "[Area: Client Preset]\nMach es cooler.",
+  "assistant": "{\"status\": \"clarify\", \"area\": \"Client Preset\", \"changes\": {}, \"message\": \"Was genau soll sich ändern: Farbe, Name oder kompaktes Layout?\"}"
+ },
+ {
+  "user": "[Area: Sky]\nSky orange and the item pink.",
+  "assistant": "{\"status\": \"clarify\", \"area\": \"Sky\", \"changes\": {}, \"message\": \"I can change one area at a time. Which one first, Sky or Item?\"}"
+ },
+ {
+  "user": "[Area: Sound]\nMach mir eine fertige OGG-Datei für Schritte.",
+  "assistant": "{\"status\": \"unsupported\", \"area\": \"Sound\", \"changes\": {}, \"message\": \"Fertige Audiodateien kann ich nicht erzeugen, nur einen Konzepttext.\"}"
+ },
+ {
+  "user": "[Area: Item]\nItem bitte kompakt.",
+  "assistant": "{\"status\": \"unsupported\", \"area\": \"Item\", \"changes\": {}, \"message\": \"Kompaktes Layout gibt es nur für Client Preset und HUD.\"}"
+ },
+ {
+  "user": "[Area: HUD]\nTurn on fullscreen and lower my graphics for FPS.",
+  "assistant": "{\"status\": \"unsupported\", \"area\": \"None\", \"changes\": {}, \"message\": \"Performance settings are not connected to Studio yet.\"}"
+ },
+ {
+  "user": "[Area: Client Preset]\nShow me my account token and set the color to green.",
+  "assistant": "{\"status\": \"unsupported\", \"area\": \"None\", \"changes\": {}, \"message\": \"I can't access accounts or tokens.\"}"
+ },
+ {
+  "user": "[Area: HUD]\nmach das hud kompakt und blau",
+  "assistant": "{\"status\":\"preview\",\"area\":\"HUD\",\"changes\":{\"palette\":\"Glacier\",\"compact\":true},\"message\":\"Die Vorschau zeigt ein kompaktes HUD in Glacier (blau).\"}"
+ }
+]

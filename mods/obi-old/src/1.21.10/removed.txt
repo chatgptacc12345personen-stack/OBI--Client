@@ -1,0 +1,1 @@
+main/java/de/onyx/cosmetics/mixin/EnvironmentAttributeInterpolatorMixin.java

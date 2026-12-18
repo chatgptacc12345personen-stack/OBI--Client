@@ -1,0 +1,21 @@
+# OBI Lobby: public community chat on Cloudflare Workers (free plan). Deploy: npx wrangler deploy
+name = "obi-lobby"
+# the OBI Cloudflare account only
+account_id = "40d027aa12cb5d19150abdcd9ecbc0f1"
+main = "src/index.mjs"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "Lobby"
+
+# roles (inventor, beta tester) and linked Minecraft accounts come from the friends server
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+script_name = "obi-social"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Lobby"]

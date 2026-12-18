@@ -1,0 +1,498 @@
+{
+  "type": "object",
+  "properties": {
+    "outline": {
+      "type": "object",
+      "properties": {
+        "on": {
+          "type": "boolean"
+        },
+        "style": {
+          "enum": [
+            "solid",
+            "gradient",
+            "heartbeat",
+            "flicker"
+          ]
+        },
+        "color": {
+          "enum": [
+            "red",
+            "crimson",
+            "orange",
+            "gold",
+            "yellow",
+            "lime",
+            "green",
+            "emerald",
+            "teal",
+            "cyan",
+            "sky",
+            "blue",
+            "navy",
+            "purple",
+            "violet",
+            "pink",
+            "magenta",
+            "white",
+            "silver",
+            "gray",
+            "black",
+            "brown",
+            "bronze",
+            "copper"
+          ]
+        },
+        "color2": {
+          "enum": [
+            "red",
+            "crimson",
+            "orange",
+            "gold",
+            "yellow",
+            "lime",
+            "green",
+            "emerald",
+            "teal",
+            "cyan",
+            "sky",
+            "blue",
+            "navy",
+            "purple",
+            "violet",
+            "pink",
+            "magenta",
+            "white",
+            "silver",
+            "gray",
+            "black",
+            "brown",
+            "bronze",
+            "copper"
+          ]
+        },
+        "width": {
+          "type": "number"
+        },
+        "pulse": {
+          "type": "boolean"
+        },
+        "rainbow": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "on",
+        "style",
+        "color",
+        "color2",
+        "width",
+        "pulse",
+        "rainbow"
+      ],
+      "additionalProperties": false
+    },
+    "swing": {
+      "type": "object",
+      "properties": {
+        "style": {
+          "enum": [
+            "vanilla",
+            "smooth",
+            "slow",
+            "punch"
+          ]
+        },
+        "speed": {
+          "type": "number"
+        },
+        "scale": {
+          "type": "number"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "noEquipDip": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "style",
+        "speed",
+        "scale",
+        "x",
+        "y",
+        "noEquipDip"
+      ],
+      "additionalProperties": false
+    },
+    "inspect": {
+      "type": "object",
+      "properties": {
+        "on": {
+          "type": "boolean"
+        },
+        "style": {
+          "enum": [
+            "karambit",
+            "flip",
+            "spin",
+            "toss",
+            "edge",
+            "heft"
+          ]
+        },
+        "speed": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "on",
+        "style",
+        "speed"
+      ],
+      "additionalProperties": false
+    },
+    "glint": {
+      "type": "object",
+      "properties": {
+        "on": {
+          "type": "boolean"
+        },
+        "color": {
+          "enum": [
+            "red",
+            "crimson",
+            "orange",
+            "gold",
+            "yellow",
+            "lime",
+            "green",
+            "emerald",
+            "teal",
+            "cyan",
+            "sky",
+            "blue",
+            "navy",
+            "purple",
+            "violet",
+            "pink",
+            "magenta",
+            "white",
+            "silver",
+            "gray",
+            "black",
+            "brown",
+            "bronze",
+            "copper"
+          ]
+        },
+        "speed": {
+          "type": "number"
+        },
+        "strength": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "on",
+        "color",
+        "speed",
+        "strength"
+      ],
+      "additionalProperties": false
+    },
+    "jump": {
+      "type": "object",
+      "properties": {
+        "on": {
+          "type": "boolean"
+        },
+        "color": {
+          "enum": [
+            "red",
+            "crimson",
+            "orange",
+            "gold",
+            "yellow",
+            "lime",
+            "green",
+            "emerald",
+            "teal",
+            "cyan",
+            "sky",
+            "blue",
+            "navy",
+            "purple",
+            "violet",
+            "pink",
+            "magenta",
+            "white",
+            "silver",
+            "gray",
+            "black",
+            "brown",
+            "bronze",
+            "copper"
+          ]
+        },
+        "rainbow": {
+          "type": "boolean"
+        },
+        "size": {
+          "type": "number"
+        },
+        "double": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "on",
+        "color",
+        "rainbow",
+        "size",
+        "double"
+      ],
+      "additionalProperties": false
+    },
+    "steps": {
+      "type": "object",
+      "properties": {
+        "on": {
+          "type": "boolean"
+        },
+        "color": {
+          "enum": [
+            "red",
+            "crimson",
+            "orange",
+            "gold",
+            "yellow",
+            "lime",
+            "green",
+            "emerald",
+            "teal",
+            "cyan",
+            "sky",
+            "blue",
+            "navy",
+            "purple",
+            "violet",
+            "pink",
+            "magenta",
+            "white",
+            "silver",
+            "gray",
+            "black",
+            "brown",
+            "bronze",
+            "copper"
+          ]
+        },
+        "rainbow": {
+          "type": "boolean"
+        },
+        "fade": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "on",
+        "color",
+        "rainbow",
+        "fade"
+      ],
+      "additionalProperties": false
+    },
+    "wings": {
+      "type": "object",
+      "properties": {
+        "on": {
+          "type": "boolean"
+        },
+        "style": {
+          "enum": [
+            "feather",
+            "crystal"
+          ]
+        },
+        "a": {
+          "enum": [
+            "red",
+            "crimson",
+            "orange",
+            "gold",
+            "yellow",
+            "lime",
+            "green",
+            "emerald",
+            "teal",
+            "cyan",
+            "sky",
+            "blue",
+            "navy",
+            "purple",
+            "violet",
+            "pink",
+            "magenta",
+            "white",
+            "silver",
+            "gray",
+            "black",
+            "brown",
+            "bronze",
+            "copper"
+          ]
+        },
+        "b": {
+          "enum": [
+            "red",
+            "crimson",
+            "orange",
+            "gold",
+            "yellow",
+            "lime",
+            "green",
+            "emerald",
+            "teal",
+            "cyan",
+            "sky",
+            "blue",
+            "navy",
+            "purple",
+            "violet",
+            "pink",
+            "magenta",
+            "white",
+            "silver",
+            "gray",
+            "black",
+            "brown",
+            "bronze",
+            "copper"
+          ]
+        },
+        "size": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "on",
+        "style",
+        "a",
+        "b",
+        "size"
+      ],
+      "additionalProperties": false
+    },
+    "crown": {
+      "type": "object",
+      "properties": {
+        "on": {
+          "type": "boolean"
+        },
+        "style": {
+          "enum": [
+            "crown",
+            "halo"
+          ]
+        },
+        "color": {
+          "enum": [
+            "red",
+            "crimson",
+            "orange",
+            "gold",
+            "yellow",
+            "lime",
+            "green",
+            "emerald",
+            "teal",
+            "cyan",
+            "sky",
+            "blue",
+            "navy",
+            "purple",
+            "violet",
+            "pink",
+            "magenta",
+            "white",
+            "silver",
+            "gray",
+            "black",
+            "brown",
+            "bronze",
+            "copper"
+          ]
+        },
+        "gem": {
+          "enum": [
+            "red",
+            "crimson",
+            "orange",
+            "gold",
+            "yellow",
+            "lime",
+            "green",
+            "emerald",
+            "teal",
+            "cyan",
+            "sky",
+            "blue",
+            "navy",
+            "purple",
+            "violet",
+            "pink",
+            "magenta",
+            "white",
+            "silver",
+            "gray",
+            "black",
+            "brown",
+            "bronze",
+            "copper"
+          ]
+        }
+      },
+      "required": [
+        "on",
+        "style",
+        "color",
+        "gem"
+      ],
+      "additionalProperties": false
+    },
+    "back": {
+      "type": "object",
+      "properties": {
+        "on": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "on"
+      ],
+      "additionalProperties": false
+    },
+    "reply": {
+      "type": "string",
+      "maxLength": 280
+    }
+  },
+  "required": [
+    "outline",
+    "swing",
+    "inspect",
+    "glint",
+    "jump",
+    "steps",
+    "wings",
+    "crown",
+    "back",
+    "reply"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,30 @@
+# OBI Discord bot (welcome, tickets, bug reports, FAQ, giveaways, logs) on Cloudflare Workers (free plan).
+# Setup: scripts/discord-bot-einrichten.ps1 (the owner pastes the bot token himself). Deploy: npx wrangler deploy
+name = "obi-discord"
+# the OBI Cloudflare account only
+account_id = "40d027aa12cb5d19150abdcd9ecbc0f1"
+main = "src/index.mjs"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+# the only server this bot works on
+GUILD = "1582412630297944146"
+
+# welcome messages, giveaway ends and logs: looked after once a minute
+[triggers]
+crons = ["* * * * *"]
+
+[[durable_objects.bindings]]
+name = "DESK"
+class_name = "Desk"
+
+# the shop makes the codes for TikTok tokens and partners
+[[services]]
+binding = "REWARDS"
+service = "obi-social"
+entrypoint = "Rewards"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Desk"]

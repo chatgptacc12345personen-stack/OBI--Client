@@ -1,0 +1,2 @@
+# ONYX development
+Read CLAUDE.md, PROJECT_STATUS.md and docs/PROGRESS.md before major changes. Work only on Foundation 0.0.1. No cheats, fake features, foreign OAuth IDs, telemetry, or paid services. Keep authentication secrets exclusively in native secure storage. Validate downloaded hashes and paths. Keep UI English and German. Run npm test, npm run build and cargo test for changes in their respective layers. Update docs/PROGRESS.md with actual results and blockers. Preserve the supplied design reference. Never claim Minecraft compatibility without an actual launch test.

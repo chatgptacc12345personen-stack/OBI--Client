@@ -1,0 +1,105 @@
+{
+  "type": "object",
+  "properties": {
+    "outline": {
+      "type": "object",
+      "properties": {
+        "on": {
+          "type": "boolean"
+        },
+        "style": {
+          "enum": [
+            "solid",
+            "gradient",
+            "heartbeat",
+            "flicker"
+          ]
+        },
+        "color": {
+          "enum": [
+            "red",
+            "crimson",
+            "orange",
+            "gold",
+            "yellow",
+            "lime",
+            "green",
+            "emerald",
+            "teal",
+            "cyan",
+            "sky",
+            "blue",
+            "navy",
+            "purple",
+            "violet",
+            "pink",
+            "magenta",
+            "white",
+            "silver",
+            "gray",
+            "black",
+            "brown",
+            "bronze",
+            "copper"
+          ]
+        },
+        "color2": {
+          "enum": [
+            "red",
+            "crimson",
+            "orange",
+            "gold",
+            "yellow",
+            "lime",
+            "green",
+            "emerald",
+            "teal",
+            "cyan",
+            "sky",
+            "blue",
+            "navy",
+            "purple",
+            "violet",
+            "pink",
+            "magenta",
+            "white",
+            "silver",
+            "gray",
+            "black",
+            "brown",
+            "bronze",
+            "copper"
+          ]
+        },
+        "width": {
+          "type": "number"
+        },
+        "pulse": {
+          "type": "boolean"
+        },
+        "rainbow": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "on",
+        "style",
+        "color",
+        "color2",
+        "width",
+        "pulse",
+        "rainbow"
+      ],
+      "additionalProperties": false
+    },
+    "reply": {
+      "type": "string",
+      "maxLength": 280
+    }
+  },
+  "required": [
+    "outline",
+    "reply"
+  ],
+  "additionalProperties": false
+}

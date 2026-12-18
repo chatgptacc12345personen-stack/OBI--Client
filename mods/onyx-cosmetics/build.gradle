@@ -1,0 +1,54 @@
+plugins { id 'fabric-loom' version '1.14.10' }
+version = '1.0.7'
+group = 'de.onyx.cosmetics'
+base { archivesName = 'obi-cosmetics' }
+repositories { mavenCentral() }
+apply from: '../fabric-modules.gradle'
+dependencies {
+ minecraft 'com.mojang:minecraft:1.21.11'
+ mappings 'net.fabricmc:yarn:1.21.11+build.6:v2'
+ modImplementation 'net.fabricmc:fabric-loader:0.18.4'
+ // The shipped mod needs Fabric Loader plus Fabric's resource loader for its own assets, carried inside the jar
+ // (../fabric-modules.gradle). The whole Fabric API is used by the dev client gametest only.
+ obiApiModules('0.141.6+1.21.11', obiNestedIds).each { include it }
+ modCompileOnly 'net.fabricmc.fabric-api:fabric-api:0.141.6+1.21.11'
+ // -Pnested: the game test runs with only the nested modules (plus the test API), like a player without Fabric API
+ if (project.hasProperty('nested')) obiApiModules('0.141.6+1.21.11', obiNestedIds + obiTestIds).each { modLocalRuntime it }
+ else modLocalRuntime 'net.fabricmc.fabric-api:fabric-api:0.141.6+1.21.11'
+ // Plain unit tests for the logic without Minecraft classes (de.onyx.cosmetics.mesh, …)
+ testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+ testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+test { useJUnitPlatform() }
+java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
+// Everything the mod reaches into is widened here, so it never depends on Fabric API's own access wideners.
+loom { accessWidenerPath = file('src/main/resources/obi.accesswidener') }
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 21 }
+processResources { inputs.property 'version', project.version; filesMatching('fabric.mod.json') { expand 'version': project.version } }
+fabricApi.configureTests {
+ createSourceSet = true
+ modId = 'onyx-cosmetics-test'
+ enableGameTests = false
+ enableClientGameTests = true
+}
+// Unit tests for the pure effect logic (de.onyx.cosmetics.fx): no game needed.
+dependencies {
+ testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+ testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+test { useJUnitPlatform() }
+// The finished jar started the way a player's game does, with other mods next to it: gradlew prodClient -Pextra=<folder with Sodium, Iris …>
+configurations { prodMods }
+dependencies { prodMods 'net.fabricmc.fabric-api:fabric-api:0.141.6+1.21.11' }
+tasks.register('gametestJar', Jar) { from sourceSets.gametest.output; archiveClassifier = 'gametest-dev' }
+tasks.register('remapGametestJar', net.fabricmc.loom.task.RemapJarTask) {
+ inputFile = gametestJar.archiveFile
+ archiveClassifier = 'gametest'
+ classpath.from sourceSets.gametest.compileClasspath
+}
+tasks.register('prodClient', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+ mods.from remapJar, remapGametestJar, configurations.prodMods
+ if (project.hasProperty('extra')) mods.from fileTree(project.property('extra'))
+ jvmArgs.add '-Dfabric.client.gametest'
+ runDir = file('build/prod')
+}

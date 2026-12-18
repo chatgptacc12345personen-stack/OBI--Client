@@ -1,0 +1,9 @@
+EFFECTS fields (client-side visual effects only the player sees; no gameplay advantage):
+outline (block outline of the block you look at): on, style solid | gradient (color → color2 and back, slow flow) | heartbeat (beats like a heart) | flicker (wavers like a torch), color, color2, width 1-6, pulse (soft breathing), rainbow (cycles all colors, overrides color).
+swing (normal Minecraft hand swing for items that are not OBI tools): style vanilla | smooth | slow | punch, speed 0.4-2, scale 0.5-1.5 (item size in hand), x -0.5…0.5 (left/right), y -0.5…0.5 (down/up), noEquipDip (no dip when switching items).
+inspect (inspect key turns the held item, first person): on, style karambit | flip | spin | toss (double flip) | edge (look along a blade) | heft (shoulder, show the head), speed 0.5-2.
+glint (enchantment shine): on, color, speed 0-1, strength 0.1-1.
+jump (glowing ring on the ground when jumping): on, color, rainbow, size 0.5-2, double.
+steps (blocks under you light up briefly): on, color, rainbow, fade 0.5-3 seconds.
+wings (on your back): on, style feather | crystal, a, b colors, size 0.6-1.4. crown: on, style crown | halo, color, gem. back: on = your best hotbar weapon (sword, mace, trident, axe) hangs on your back while you hold something else ("Schwert auf dem Rücken").
+Copy everything from CURRENT that the request does not change. Turn on what the request asks for and pick fitting colors and settings yourself; a theme ("feuer", "eis", "engel") may touch several effects at once.

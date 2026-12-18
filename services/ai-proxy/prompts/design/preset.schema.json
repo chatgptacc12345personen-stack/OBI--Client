@@ -1,0 +1,94 @@
+{
+  "type": "object",
+  "properties": {
+    "renderDistance": {
+      "type": "integer"
+    },
+    "simulationDistance": {
+      "type": "integer"
+    },
+    "graphics": {
+      "enum": [
+        "fast",
+        "fancy",
+        "fabulous"
+      ]
+    },
+    "maxFps": {
+      "type": "integer"
+    },
+    "vsync": {
+      "type": "boolean"
+    },
+    "particles": {
+      "enum": [
+        "all",
+        "decreased",
+        "minimal"
+      ]
+    },
+    "clouds": {
+      "enum": [
+        "off",
+        "fast",
+        "fancy"
+      ]
+    },
+    "entityShadows": {
+      "type": "boolean"
+    },
+    "biomeBlend": {
+      "type": "integer"
+    },
+    "mipmap": {
+      "type": "integer"
+    },
+    "smoothLighting": {
+      "type": "boolean"
+    },
+    "entityDistance": {
+      "type": "number"
+    },
+    "fov": {
+      "type": "integer"
+    },
+    "guiScale": {
+      "type": "integer"
+    },
+    "bobbing": {
+      "type": "boolean"
+    },
+    "brightness": {
+      "type": "number"
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 24
+    },
+    "reply": {
+      "type": "string",
+      "maxLength": 280
+    }
+  },
+  "required": [
+    "renderDistance",
+    "simulationDistance",
+    "graphics",
+    "maxFps",
+    "vsync",
+    "particles",
+    "clouds",
+    "entityShadows",
+    "biomeBlend",
+    "mipmap",
+    "smoothLighting",
+    "entityDistance",
+    "fov",
+    "guiScale",
+    "bobbing",
+    "brightness",
+    "name",
+    "reply"
+  ],
+  "additionalProperties": false
+}

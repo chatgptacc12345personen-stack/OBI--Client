@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title data-en="OBI Client for Minecraft">OBI Client für Minecraft</title>
+<meta name="description" content="OBI ist ein Client für Minecraft Java mit 818 Cosmetics, eigener Lobby, Party mit Freunden und Mods für mehr FPS.">
+<meta name="theme-color" content="#08070b">
+<meta property="og:title" content="OBI Client für Minecraft">
+<meta property="og:description" content="OBI ist ein Client für Minecraft Java mit 818 Cosmetics, eigener Lobby, Party mit Freunden und Mods für mehr FPS.">
+<meta property="og:image" content="img/lobby-amethyst.webp">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css">
+<script type="module" src="js/home.js"></script>
+</head>
+<body>
+<header class="nav"><div class="wrap">
+  <a class="logo" href="index.html" aria-label="OBI Client"><img src="img/logo.svg" alt="" width="26" height="26">OBI</a>
+  <nav id="menu">
+    <a href="cosmetics.html">Cosmetics</a>
+    <a href="premium.html"><span data-en="Premium and tokens">Premium und Tokens</span></a>
+    <a href="bewertungen.html"><span data-en="Reviews">Bewertungen</span></a>
+    <a href="updates.html"><span data-en="New">Neu</span></a>
+    <a href="malware.html">Malware?</a>
+    <a class="" href="https://discord.gg/fTryNxRzvh" rel="noopener">Discord</a>
+  </nav>
+  <div class="tools">
+    <button class="lang" type="button">EN</button>
+    <a class="button little" href="premium.html" data-en="Download">Laden</a>
+    <button class="menu-button" type="button" aria-label="Menü" data-en-label="Menu" aria-expanded="false" aria-controls="menu"></button>
+  </div>
+</div></header>
+<main>
+<section class="hero center">
+  <div class="wrap">
+    <a class="newpill" href="updates.html"><b>1.0.5</b><span data-en="OBI design comes first">OBI-Design geht vor</span><i aria-hidden="true">›</i></a>
+    <h1 data-en="818 ways <br>to be you.">818 Arten, <br>du zu sein.</h1>
+    <p class="lead" data-en="OBI is a client for Minecraft Java. With wings, capes and whole outfits, a lobby of your own and mods for more FPS.">OBI ist ein Client für Minecraft Java. Mit Flügeln, Umhängen und ganzen Outfits, einer eigenen Lobby und Mods für mehr FPS.</p>
+    <div class="row"><a class="button" href="premium.html" data-en="Download for Windows">Für Windows laden</a><a class="button quiet" href="cosmetics.html" data-en="See the cosmetics">Cosmetics ansehen</a></div>
+    <p class="small" data-en="Free. Version 1.0.5, Windows 10 and 11.">Kostenlos. Version 1.0.5, Windows 10 und 11.</p>
+  </div>
+  <div id="hero-box"><canvas id="hero" tabindex="0" role="img" aria-label="Spielfigur mit Outfit. Zum Drehen ziehen." data-en-label="Player wearing an outfit. Drag to turn."></canvas></div>
+  <div class="wrap"><div class="pills" id="outfits-row"><span id="outfits">
+    <button type="button" data-set="galaxy" data-glow="#6a3df0" aria-pressed="true" data-en="Galaxy">Galaxie</button>
+    <button type="button" data-set="frost" data-glow="#2f7fd6" aria-pressed="false" data-en="Ice king">Eiskönig</button>
+    <button type="button" data-set="dragon" data-glow="#1f9e58" aria-pressed="false" data-en="Dragon">Drache</button>
+    <button type="button" data-set="goldangel" data-glow="#c78a1f" aria-pressed="false" data-en="Golden angel">Goldengel</button>
+    <button type="button" data-set="samurai" data-glow="#b3364a" aria-pressed="false" data-en="Samurai">Samurai</button></span>
+    <button id="mix" type="button" aria-pressed="false" data-en="Shuffle">Zufall</button>
+  </div></div>
+</section>
+
+<section class="center"><div class="wrap">
+  <h2 data-en="One lobby, six worlds.">Eine Lobby, sechs Welten.</h2>
+  <p class="lead" style="margin-top:1.2rem" data-en="Your player is waiting when Minecraft starts. You choose where: under northern lights, in the desert or under water.">Dein Spieler wartet schon, wenn Minecraft startet. Du suchst dir aus, wo: unter Polarlichtern, in der Wüste oder unter Wasser.</p>
+  <div class="world-pics" id="world-pics">
+    <img class="on" loading="lazy" src="img/lobby-amethyst.webp" alt="Die OBI-Lobby in der Welt Amethyst" width="1920" height="1080">
+    <img data-src="img/lobby-dunes.webp" alt="Die OBI-Lobby in der Welt Dunes" width="1920" height="1080">
+    <img data-src="img/lobby-alpine.webp" alt="Die OBI-Lobby in der Welt Alpine" width="1920" height="1080">
+    <img data-src="img/lobby-golden-hour.webp" alt="Die OBI-Lobby in der Welt Golden Hour" width="1920" height="1080">
+    <img data-src="img/lobby-ocean.webp" alt="Die OBI-Lobby in der Welt Ocean" width="1920" height="1080">
+    <img data-src="img/lobby-obsidian.webp" alt="Die OBI-Lobby in der Welt Obsidian" width="1920" height="1080">
+  </div>
+  <div class="pills" id="worlds">
+    <button type="button" aria-pressed="true">Amethyst</button>
+    <button type="button" aria-pressed="false">Dunes</button>
+    <button type="button" aria-pressed="false">Alpine</button>
+    <button type="button" aria-pressed="false">Golden Hour</button>
+    <button type="button" aria-pressed="false">Ocean</button>
+    <button type="button" aria-pressed="false">Obsidian</button>
+  </div>
+</div></section>
+
+<section id="story" aria-label="Von Kopf bis Schuh"><div class="pin">
+  <h2 data-en="From head to shoe.">Von Kopf bis Schuh.</h2>
+  <canvas id="story-figure" aria-hidden="true"></canvas>
+  <ol>
+    <li data-en="Shoes">Schuhe</li><li data-en="Hands">Hände</li><li data-en="Shoulders">Schultern</li><li data-en="Wings">Flügel</li><li data-en="Head">Kopf</li><li data-en="Pet">Begleiter</li>
+  </ol>
+</div></section>
+
+<section class="day">
+  <div class="wrap head">
+    <div><h2 data-en="Take your pick.">Such dir was aus.</h2>
+    <p class="lead" data-en="818 cosmetics for 13 places on you. All of them move, and you can try them all on right here.">818 Cosmetics für 13 Stellen an dir. Alle bewegen sich, alle kannst du hier schon anprobieren.</p></div>
+    <div class="arrows"><button id="shelf-back" type="button" aria-label="Zurück" data-en-label="Back">‹</button><button id="shelf-on" type="button" aria-label="Weiter" data-en-label="Next">›</button></div>
+  </div>
+  <div class="shelf-row" id="shelf"></div>
+</section>
+
+<section class="day"><div class="wrap">
+  <h2 data-en="Made for playing.">Gemacht zum Spielen.</h2>
+  <div class="tiles">
+    <div class="tile wide party night">
+      <h3 data-en="A party of four">Eine Party für vier</h3>
+      <p data-en="Your friends drop into your lobby with a high five. Then your singleplayer world opens for everyone, no server needed.">Deine Freunde fallen zu dir in die Lobby und klatschen ab. Dann öffnet sich deine Einzelspielerwelt für alle, ganz ohne eigenen Server.</p>
+      <div class="party-row" role="img" aria-label="Vier Spielfiguren mit verschiedenen Outfits"><img class="drop" style="--i:1" src="img/party-1.webp" alt="" width="520" height="640" loading="lazy"><img class="drop" style="--i:2" src="img/party-2.webp" alt="" width="520" height="640" loading="lazy"><img class="drop" style="--i:3" src="img/party-3.webp" alt="" width="520" height="640" loading="lazy"><img class="drop" style="--i:4" src="img/party-4.webp" alt="" width="520" height="640" loading="lazy"></div>
+    </div>
+    <div class="tile">
+      <h3 data-en="More FPS in one click">Mehr FPS mit einem Klick</h3>
+      <p data-en="The launcher fetches well known mods from Modrinth that fit your version.">Der Launcher holt bekannte Mods von Modrinth, passend zu deiner Version.</p>
+      <ul class="mods">
+        <li>Sodium <span data-en="draws the world faster">zeichnet die Welt schneller</span></li>
+        <li>Lithium <span data-en="speeds up the game logic">beschleunigt die Spiellogik</span></li>
+        <li>FerriteCore <span data-en="saves memory">spart Arbeitsspeicher</span></li>
+        <li>EntityCulling <span data-en="skips what you cannot see">lässt weg, was du nicht siehst</span></li>
+      </ul>
+    </div>
+    <div class="tile">
+      <h3 data-en="Just say what you want">Sag, was du willst</h3>
+      <p data-en="The AI Studio builds swords, skies, capes and crosshairs from one sentence.">Das AI Studio baut dir Schwerter, Himmel, Umhänge und Fadenkreuze aus einem Satz.</p>
+      <div class="ask" id="said"></div>
+    </div>
+    <div class="tile wide">
+      <h3 data-en="All of it while you play">Alles auch mitten im Spiel</h3>
+      <p data-en="Wardrobe, skies, designs and mods share one menu. You never have to leave your world.">Garderobe, Himmel, Designs und Mods liegen in einem Menü. Du musst dafür nicht aus der Welt.</p>
+      <img class="shot" src="img/menu.webp" alt="Die Garderobe im OBI-Menü" width="1800" height="1050" loading="lazy" style="width:100%">
+    </div>
+  </div>
+</div></section>
+
+<section class="reviews-home"><div class="wrap head">
+    <div><h2 data-en="Tell us what you think.">Sag uns, wie du OBI findest.</h2>
+    <p class="lead" data-en="Only reviews from visitors appear here. Write one of the first.">Hier stehen nur Bewertungen von Besuchern. Schreib eine der ersten.</p></div>
+    <a class="button" href="bewertungen.html#schreiben" data-en="Write a review">Bewertung schreiben</a>
+  </div>
+  <div class="shelf-row" id="reviews"><a class="review free tilt" href="bewertungen.html#schreiben"><span data-en="Room for your review">Platz für deine Bewertung</span></a><a class="review free tilt" href="bewertungen.html#schreiben"><span data-en="Room for your review">Platz für deine Bewertung</span></a><a class="review free tilt" href="bewertungen.html#schreiben"><span data-en="Room for your review">Platz für deine Bewertung</span></a><a class="review free tilt" href="bewertungen.html#schreiben"><span data-en="Room for your review">Platz für deine Bewertung</span></a><a class="review free tilt" href="bewertungen.html#schreiben"><span data-en="Room for your review">Platz für deine Bewertung</span></a><a class="review free tilt" href="bewertungen.html#schreiben"><span data-en="Room for your review">Platz für deine Bewertung</span></a><a class="review free tilt" href="bewertungen.html#schreiben"><span data-en="Room for your review">Platz für deine Bewertung</span></a><a class="review free tilt" href="bewertungen.html#schreiben"><span data-en="Room for your review">Platz für deine Bewertung</span></a><a class="review free tilt" href="bewertungen.html#schreiben"><span data-en="Room for your review">Platz für deine Bewertung</span></a><a class="review free tilt" href="bewertungen.html#schreiben"><span data-en="Room for your review">Platz für deine Bewertung</span></a><a class="review free tilt" href="bewertungen.html#schreiben"><span data-en="Room for your review">Platz für deine Bewertung</span></a><a class="review free tilt" href="bewertungen.html#schreiben"><span data-en="Room for your review">Platz für deine Bewertung</span></a></div>
+</section>
+
+<section class="center"><div class="wrap narrow">
+  <h2 data-en="Join the OBI Discord.">Komm in den OBI-Discord.</h2>
+  <p class="lead" data-en="See updates first, share clips, ask questions and bring your ideas for OBI.">Updates zuerst sehen, Clips teilen, Fragen stellen und Ideen für OBI einbringen.</p>
+  <div class="row"><a class="button" href="https://discord.gg/fTryNxRzvh" rel="noopener" target="_blank"><span data-en="Join Discord">Discord beitreten</span></a></div>
+</div></section>
+
+<section class="center last"><div class="wrap">
+  <img class="tilt" src="img/logo.svg" alt="" width="84" height="84">
+  <h2 data-en="Give it a try.">Probier es aus.</h2>
+  <div class="row"><a class="button" href="premium.html" data-en="Download for Windows">Für Windows laden</a><a class="button quiet" href="premium.html" data-en="See Premium">Premium ansehen</a></div>
+  <p class="small" data-en="You need Minecraft Java Edition and your Microsoft account.">Du brauchst Minecraft Java Edition und dein Microsoft-Konto.</p>
+</div></section>
+</main>
+<footer><div class="wrap">
+  <p data-en="OBI is not an official Minecraft product. It is not approved by or associated with Mojang or Microsoft.">OBI ist kein offizielles Minecraft-Produkt und wurde nicht von Mojang oder Microsoft genehmigt oder mit ihnen verbunden.</p>
+  <nav><a href="malware.html" data-en="Malware?">Malware?</a><a href="rechtliches.html#impressum" data-en="Legal notice">Impressum</a><a href="rechtliches.html#datenschutz" data-en="Privacy">Datenschutz</a></nav>
+  <nav class="social"><a href="https://discord.gg/fTryNxRzvh" rel="noopener" target="_blank">Discord</a><a href="https://www.tiktok.com/@obiclient" rel="noopener" target="_blank">TikTok</a><a href="https://www.youtube.com/@OBIClient" rel="noopener" target="_blank">YouTube</a><a href="https://www.instagram.com/obiclient" rel="noopener" target="_blank">Instagram</a></nav>
+</div></footer>
+</body>
+</html>

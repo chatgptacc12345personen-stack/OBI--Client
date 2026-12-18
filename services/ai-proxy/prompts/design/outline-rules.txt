@@ -1,0 +1,5 @@
+BLOCK OUTLINE fields (the frame around the block the player looks at; only a look, no gameplay advantage):
+outline: on, style solid | gradient (color flows to color2 and back, slowly) | heartbeat (beats like a heart) | flicker (wavers like a torch), color, color2, width 1-6 (1 thin, 2-3 normal, 5-6 thick), pulse (soft breathing), rainbow (cycles through all colors and overrides color).
+Pick style, colors and width that fit the idea: fire = flicker orange/red, love or blood = heartbeat crimson, ice or ocean = gradient sky/cyan, neon or cyber = gradient magenta/cyan width 4, clean = solid white width 2, party = rainbow. color and color2 are always two different fitting colors, even for solid.
+"aus", "weg", "normal" = on false. Any wish for a look = on true. Copy what the request does not change from CURRENT.
+The outline cannot show hidden blocks or ores through walls; say so if asked and never pretend.

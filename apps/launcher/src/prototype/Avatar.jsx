@@ -1,0 +1,3 @@
+import React,{useEffect,useRef} from 'react';
+import {UserRound} from 'lucide-react';
+export default function Avatar({account}){const ref=useRef(null);useEffect(()=>{if(!account?.skin_data_url)return;let active=true;const image=new Image();image.onload=()=>{if(!active)return;const ctx=ref.current?.getContext('2d');if(!ctx)return;ctx.imageSmoothingEnabled=false;ctx.clearRect(0,0,32,32);ctx.drawImage(image,8,8,8,8,0,0,32,32);ctx.drawImage(image,40,8,8,8,0,0,32,32)};image.src=account.skin_data_url;return()=>{active=false}},[account?.skin_data_url]);return account?.skin_data_url?<canvas ref={ref} width={32} height={32} aria-label={account.name+' Avatar'}/>:<UserRound size={20}/>}

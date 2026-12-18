@@ -1,0 +1,56 @@
+// The OBI mod for Minecraft 26.1 and newer (Mojang names, Java 25): gradlew build -Pmc=26.4
+// The source is layered: ../onyx-cosmetics/src (1.21.11), then src/26.1, src/26.2 ... up to the wanted version.
+// A file in a newer layer replaces the older one, removed.txt lists the files a version no longer has.
+plugins { id 'net.fabricmc.fabric-loom' version '1.20.2' }
+def versions = [
+    '26.1': [game: '26.1.2', api: '0.155.5+26.1.2'],
+    '26.2': [game: '26.2', api: '0.161.2+26.2'],
+    '26.3': [game: '26.3', api: '0.169.4+26.3'],
+    '26.4': [game: '26.4', api: '0.169.4+26.4.1'],
+]
+def mc = project.findProperty('mc') ?: versions.keySet().last()
+if (!versions.containsKey(mc)) throw new GradleException("mc must be one of ${versions.keySet()}")
+version = (file('../onyx-cosmetics/build.gradle').text =~ /(?m)^version = '([^']+)'/)[0][1]
+group = 'de.onyx.cosmetics'
+base { archivesName = "obi-cosmetics-$mc" }
+layout.buildDirectory = file("build/$mc")
+
+def layers = versions.keySet().toList().subList(0, versions.keySet().toList().indexOf(mc) + 1).collect { file("src/$it") }
+def merged = file("build/src-$mc")
+def gone = layers.collect { new File(it, 'removed.txt') }.findAll { it.isFile() }.collectMany { it.readLines() }.findAll { it }
+def wanted = [:]
+def oldSrc = file('../onyx-cosmetics/src')
+new File(oldSrc, 'main').eachFileRecurse { if (it.isFile()) wanted[oldSrc.toPath().relativize(it.toPath()).toString().replace('\\', '/')] = it }
+layers.each { l -> l.eachFileRecurse { if (it.isFile() && it.name != 'removed.txt') wanted[l.toPath().relativize(it.toPath()).toString().replace('\\', '/')] = it } }
+gone.each { wanted.remove(it) }
+if (merged.isDirectory()) merged.eachFileRecurse { if (it.isFile() && !wanted.containsKey(merged.toPath().relativize(it.toPath()).toString().replace('\\', '/'))) it.delete() }
+wanted.each { name, from ->
+    def to = new File(merged, name)
+    if (to.isFile() && to.length() == from.length() && to.lastModified() == from.lastModified()) return
+    to.parentFile.mkdirs()
+    java.nio.file.Files.copy(from.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.COPY_ATTRIBUTES)
+}
+sourceSets.main { java.srcDirs = ["$merged/main/java"]; resources.srcDirs = ["$merged/main/resources"] }
+
+repositories { mavenCentral() }
+apply from: '../fabric-modules.gradle'
+dependencies {
+    minecraft "com.mojang:minecraft:${versions[mc].game}"
+    implementation 'net.fabricmc:fabric-loader:0.20.1'
+    // The shipped mod needs Fabric Loader plus Fabric's resource loader for its own assets, carried inside the jar
+    // (../fabric-modules.gradle). The whole Fabric API is used by the dev client gametest only.
+    obiApiModules(versions[mc].api, obiNestedIds).each { include it }
+    compileOnly "net.fabricmc.fabric-api:fabric-api:${versions[mc].api}"
+    // -Pnested: the game test with only the nested modules (plus the test API), like a player without Fabric API
+    if (project.hasProperty('nested')) obiApiModules(versions[mc].api, obiNestedIds + obiTestIds).each { localRuntime it }
+    else localRuntime "net.fabricmc.fabric-api:fabric-api:${versions[mc].api}"
+    if (project.hasProperty('extra')) localRuntime fileTree(project.property('extra')) // other mods to try it with, e.g. Sodium
+}
+loom { accessWidenerPath = file("$merged/main/resources/obi.accesswidener") }
+// 26.4 skips CPU Vulkan devices (llvmpipe) unless asked: the game tests run on a software GPU
+loom.runs.configureEach { vmArg "-Drenderpearl.vulkan.allowcpudevice=true" }
+fabricApi.configureTests { createSourceSet = true; modId = 'onyx-cosmetics-test'; enableGameTests = false; enableClientGameTests = true }
+sourceSets.gametest { java.srcDirs = ["$merged/gametest/java"]; resources.srcDirs = ["$merged/gametest/resources"] }
+java { toolchain.languageVersion = JavaLanguageVersion.of(25) }
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 25 }
+processResources { inputs.property 'version', project.version; filesMatching('fabric.mod.json') { expand 'version': project.version } }

@@ -1,0 +1,135 @@
+{
+  "type": "object",
+  "properties": {
+    "inspect": {
+      "type": "object",
+      "properties": {
+        "on": {
+          "type": "boolean"
+        },
+        "style": {
+          "enum": [
+            "karambit",
+            "flip",
+            "spin",
+            "toss",
+            "edge",
+            "heft",
+            "raise",
+            "twirl",
+            "custom"
+          ]
+        },
+        "speed": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "on",
+        "style",
+        "speed"
+      ],
+      "additionalProperties": false
+    },
+    "inspectKeys": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "number"
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "z": {
+                "type": "number"
+              },
+              "rx": {
+                "type": "number"
+              },
+              "ry": {
+                "type": "number"
+              },
+              "rz": {
+                "type": "number"
+              },
+              "spin": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "at",
+              "x",
+              "y",
+              "z",
+              "rx",
+              "ry",
+              "rz",
+              "spin"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ]
+    },
+    "swing": {
+      "type": "object",
+      "properties": {
+        "style": {
+          "enum": [
+            "vanilla",
+            "smooth",
+            "slow",
+            "punch"
+          ]
+        },
+        "speed": {
+          "type": "number"
+        },
+        "scale": {
+          "type": "number"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "noEquipDip": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "style",
+        "speed",
+        "scale",
+        "x",
+        "y",
+        "noEquipDip"
+      ],
+      "additionalProperties": false
+    },
+    "reply": {
+      "type": "string",
+      "maxLength": 280
+    }
+  },
+  "required": [
+    "inspect",
+    "inspectKeys",
+    "swing",
+    "reply"
+  ],
+  "additionalProperties": false
+}

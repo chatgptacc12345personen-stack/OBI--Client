@@ -1,0 +1,524 @@
+{
+  "type": "object",
+  "properties": {
+    "model": {
+      "enum": [
+        "knife",
+        "karambit",
+        "butterfly",
+        "katana",
+        "dagger",
+        "machete",
+        "classic",
+        "warpick",
+        "crystal",
+        "bearded",
+        "double",
+        "tomahawk",
+        "spade",
+        "trench",
+        "flanged",
+        "morningstar",
+        "hammer",
+        "leaf",
+        "winged",
+        "trident",
+        "recurve",
+        "longbow",
+        "compound"
+      ]
+    },
+    "size": {
+      "enum": [
+        "small",
+        "normal",
+        "large"
+      ]
+    },
+    "finish": {
+      "enum": [
+        "solid",
+        "fade",
+        "gradient",
+        "rainbow",
+        "damascus",
+        "marble",
+        "tiger",
+        "carbon",
+        "camo",
+        "galaxy",
+        "stonewash",
+        "lines"
+      ]
+    },
+    "shine": {
+      "enum": [
+        "matte",
+        "satin",
+        "polished",
+        "mirror"
+      ]
+    },
+    "handle": {
+      "enum": [
+        "rubber",
+        "wrap",
+        "wood",
+        "metal",
+        "carbon",
+        "bone"
+      ]
+    },
+    "glow": {
+      "enum": [
+        "none",
+        "soft",
+        "strong"
+      ]
+    },
+    "pose": {
+      "enum": [
+        "normal",
+        "flipped"
+      ]
+    },
+    "idle": {
+      "enum": [
+        "none",
+        "breathe",
+        "pulse"
+      ]
+    },
+    "hand": {
+      "enum": [
+        "glove",
+        "fingerless",
+        "tactical",
+        "armored",
+        "bare",
+        "off"
+      ]
+    },
+    "skin": {
+      "enum": [
+        "light",
+        "medium",
+        "tan",
+        "dark"
+      ]
+    },
+    "edge": {
+      "enum": [
+        "plain",
+        "serrated"
+      ]
+    },
+    "wear": {
+      "enum": [
+        "new",
+        "used",
+        "battle"
+      ]
+    },
+    "detail": {
+      "enum": [
+        "none",
+        "fuller",
+        "engraved",
+        "runes"
+      ]
+    },
+    "swing": {
+      "enum": [
+        "auto",
+        "stab",
+        "slash",
+        "hook",
+        "flip",
+        "chop",
+        "cleave",
+        "scoop",
+        "smash",
+        "thrust",
+        "custom",
+        "vanilla"
+      ]
+    },
+    "inspect": {
+      "enum": [
+        "auto",
+        "fingerspin",
+        "toss",
+        "edge",
+        "heft",
+        "raise",
+        "twirl",
+        "flip",
+        "spin",
+        "show",
+        "custom",
+        "none"
+      ]
+    },
+    "swingKeys": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "number"
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "z": {
+                "type": "number"
+              },
+              "rx": {
+                "type": "number"
+              },
+              "ry": {
+                "type": "number"
+              },
+              "rz": {
+                "type": "number"
+              },
+              "spin": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "at",
+              "x",
+              "y",
+              "z",
+              "rx",
+              "ry",
+              "rz",
+              "spin"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ]
+    },
+    "inspectKeys": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "number"
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "z": {
+                "type": "number"
+              },
+              "rx": {
+                "type": "number"
+              },
+              "ry": {
+                "type": "number"
+              },
+              "rz": {
+                "type": "number"
+              },
+              "spin": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "at",
+              "x",
+              "y",
+              "z",
+              "rx",
+              "ry",
+              "rz",
+              "spin"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ]
+    },
+    "colors": {
+      "type": "object",
+      "properties": {
+        "main": {
+          "$ref": "#/$defs/c"
+        },
+        "second": {
+          "$ref": "#/$defs/c"
+        },
+        "handle": {
+          "$ref": "#/$defs/c"
+        },
+        "accent": {
+          "$ref": "#/$defs/c"
+        },
+        "glow": {
+          "$ref": "#/$defs/c"
+        },
+        "glove": {
+          "$ref": "#/$defs/c"
+        },
+        "cuff": {
+          "$ref": "#/$defs/c"
+        }
+      },
+      "required": [
+        "main",
+        "second",
+        "handle",
+        "accent",
+        "glow",
+        "glove",
+        "cuff"
+      ],
+      "additionalProperties": false
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 24
+    },
+    "free": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "materials": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 5,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "color": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-fA-F]{6}$"
+                  },
+                  "color2": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      }
+                    ]
+                  },
+                  "shine": {
+                    "enum": [
+                      "matte",
+                      "satin",
+                      "polished",
+                      "mirror"
+                    ]
+                  },
+                  "glow": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "color",
+                  "color2",
+                  "shine",
+                  "glow"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "parts": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 48,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "shape": {
+                    "enum": [
+                      "box",
+                      "sphere",
+                      "cylinder",
+                      "cone",
+                      "capsule",
+                      "torus",
+                      "tube"
+                    ]
+                  },
+                  "mat": {
+                    "type": "integer"
+                  },
+                  "at": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "size": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "rot": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "path": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 12,
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 3,
+                          "maxItems": 3
+                        }
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "shape",
+                  "mat",
+                  "at",
+                  "size",
+                  "rot",
+                  "path"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "materials",
+            "parts"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "reply": {
+      "type": "string",
+      "maxLength": 280
+    },
+    "lookup": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "maxLength": 80
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "c": {
+      "anyOf": [
+        {
+          "enum": [
+            "default",
+            "red",
+            "crimson",
+            "orange",
+            "gold",
+            "yellow",
+            "lime",
+            "green",
+            "emerald",
+            "teal",
+            "cyan",
+            "sky",
+            "blue",
+            "navy",
+            "purple",
+            "violet",
+            "pink",
+            "magenta",
+            "white",
+            "silver",
+            "gray",
+            "black",
+            "brown",
+            "bronze",
+            "copper"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        }
+      ]
+    }
+  },
+  "required": [
+    "model",
+    "size",
+    "finish",
+    "shine",
+    "handle",
+    "glow",
+    "pose",
+    "idle",
+    "hand",
+    "skin",
+    "edge",
+    "wear",
+    "detail",
+    "swing",
+    "inspect",
+    "swingKeys",
+    "inspectKeys",
+    "colors",
+    "name",
+    "free",
+    "reply",
+    "lookup"
+  ]
+}

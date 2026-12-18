@@ -1,0 +1,22 @@
+// Shared by onyx-cosmetics, obi-old and obi-26: apply from: '../fabric-modules.gradle'
+//
+// Fabric Loader alone never hands a mod's own assets (OBI's fonts, icons, shaders, models) to Minecraft: that is done by
+// Fabric API's resource loader. Without Fabric API in the mods folder (a vanilla profile that the launcher starts with
+// Fabric for OBI, or a profile with only Sodium and Iris) every OBI text turned into small dots. So the OBI jar carries
+// the few modules it needs inside itself (jar-in-jar, `include`); a Fabric API in the mods folder wins when it is newer.
+//
+// obiApiModules(fabricApiVersion, ids) gives the Maven coordinates of those modules in the versions that Fabric API
+// release uses, read from its POM (straight from Fabric's Maven and kept in .gradle/obi-poms: resolving it through
+// Gradle while configuring would freeze Loom's repositories too early).
+ext.obiNestedIds = ['fabric-api-base', 'fabric-resource-loader-v0', 'fabric-resource-loader-v1']
+// what the client game test needs besides them (gradlew runClientGameTest -Pnested: a game like a player's without Fabric API)
+ext.obiTestIds = ['fabric-client-gametest-api-v1', 'fabric-networking-api-v1']
+ext.obiApiModules = { String apiVersion, List<String> ids ->
+    def pom = file("${rootDir}/.gradle/obi-poms/fabric-api-${apiVersion}.pom")
+    if (!pom.isFile()) {
+        pom.parentFile.mkdirs()
+        pom.bytes = new URL("https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/$apiVersion/fabric-api-${apiVersion}.pom").bytes
+    }
+    def deps = new groovy.xml.XmlSlurper().parse(pom).dependencies.dependency
+    ids.collect { id -> def d = deps.find { it.artifactId.text() == id }; d.size() ? "net.fabricmc.fabric-api:$id:${d.version.text()}" : null }.findAll()
+}

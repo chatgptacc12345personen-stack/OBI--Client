@@ -1,0 +1,42 @@
+[package]
+name = "onyx-client"
+version = "1.0.7"
+edition = "2021"
+rust-version = "1.80"
+default-run = "OBI"
+
+[[bin]]
+name = "OBI"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+onyx-game-launcher = { path = "../../../services/game-launcher" }
+onyx-authentication = { path = "../../../services/authentication" }
+tokio = { version = "1", features = ["sync", "time"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+sha2 = "0.10"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+tempfile = "3"
+# profile import: NoRisk Client and the Modrinth App keep their profiles in SQLite
+rusqlite = { version = "0.32", features = ["bundled"] }
+# friends: the proof with Mojang's player certificate
+ring = "0.17"
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
+
+[target.'cfg(windows)'.dependencies]
+# the Windows message about a new version (large picture, click opens OBI)
+tauri-winrt-notification = "0.8"
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

@@ -1,0 +1,891 @@
+// The OBI mod for versions before 1.21.11 (yarn names, Java 21): gradlew assemble -Pmc=1.21.8
+// The source is layered backwards: ../onyx-cosmetics/src (1.21.11), then src/1.21.10, src/1.21.8 ... down to the wanted version.
+// A file in an older version's layer replaces the newer one, removed.txt lists the files a version does not have.
+// One jar covers several versions. -Pgame=1.21.6 runs the game test (runClientGameTest) in one of the others,
+// prodClient starts the finished jar from the launcher's resources the way a player's game does.
+plugins { id 'fabric-loom' version '1.14.10' }
+def versions = [
+    '1.21.10': ['1.21.10': ['3', '0.138.4'], '1.21.9': ['1', '0.134.1']],
+    '1.21.8': ['1.21.8': ['1', '0.136.1'], '1.21.7': ['8', '0.129.0'], '1.21.6': ['1', '0.128.2']],
+    '1.21.5': ['1.21.5': ['1', '0.128.2']],
+    '1.21.4': ['1.21.4': ['8', '0.119.4']],
+    '1.21.3': ['1.21.3': ['2', '0.114.1'], '1.21.2': ['1', '0.106.1']],
+    '1.21.1': ['1.21.1': ['3', '0.116.19'], '1.21': ['9', '0.102.0']],
+    '1.20.6': ['1.20.6': ['3', '0.100.8']],
+    '1.20.4': ['1.20.4': ['3', '0.97.3'], '1.20.3': ['1', '0.91.1']],
+    '1.20.2': ['1.20.2': ['4', '0.91.6']],
+    '1.20.1': ['1.20.1': ['10', '0.92.13'], '1.20': ['1', '0.83.0']],
+    '1.19.4': ['1.19.4': ['2', '0.87.2']],
+    '1.19.3': ['1.19.3': ['5', '0.76.1']],
+    '1.19.2': ['1.19.2': ['28', '0.77.0'], '1.19.1': ['6', '0.58.5'], '1.19': ['4', '0.58.0']],
+    '1.18.2': ['1.18.2': ['4', '0.77.0']],
+    '1.18.1': ['1.18.1': ['22', '0.46.6+1.18'], '1.18': ['1', '0.45.0+1.18']],
+    '1.17.1': ['1.17.1': ['65', '0.46.1+1.17']],
+    '1.17': ['1.17': ['13', '0.36.0+1.17']],
+    '1.16.5': ['1.16.5': ['10', '0.42.0+1.16'], '1.16.4': ['1.16.5+build.10', '0.42.0+1.16'], '1.16.3': ['1.16.5+build.10', '0.42.0+1.16'], '1.16.2': ['1.16.5+build.10', '0.42.0+1.16']],
+    '1.16.1': ['1.16.1': ['1.16.5+build.10', '0.18.0+build.387-1.16.1'], '1.16': ['1.16.5+build.10', '0.14.0+build.371-1.16']],
+    '1.15.2': ['1.15.2': ['1.16.5+build.10', '0.28.5+1.15'], '1.15.1': ['1.16.5+build.10', '0.28.5+1.15'], '1.15': ['1.16.5+build.10', '0.28.5+1.15']],
+]
+def mc = project.findProperty('mc') ?: versions.keySet().last()
+if (!versions.containsKey(mc)) throw new GradleException("mc must be one of ${versions.keySet()}")
+version = (file('../onyx-cosmetics/build.gradle').text =~ /(?m)^version = '([^']+)'/)[0][1]
+group = 'de.onyx.cosmetics'
+base { archivesName = "obi-cosmetics-$mc" }
+layout.buildDirectory = file("build/$mc")
+
+def layers = versions.keySet().toList().subList(0, versions.keySet().toList().indexOf(mc) + 1).collect { file("src/$it") }
+def merged = file("build/src-$mc")
+def gone = layers.collect { new File(it, 'removed.txt') }.findAll { it.isFile() }.collectMany { it.readLines() }.findAll { it }
+def wanted = [:]
+def oldSrc = file('../onyx-cosmetics/src')
+new File(oldSrc, 'main').eachFileRecurse { if (it.isFile()) wanted[oldSrc.toPath().relativize(it.toPath()).toString().replace('\\', '/')] = it }
+layers.each { l -> l.eachFileRecurse { if (it.isFile() && it.name != 'removed.txt') wanted[l.toPath().relativize(it.toPath()).toString().replace('\\', '/')] = it } }
+gone.each { wanted.remove(it) }
+if (merged.isDirectory()) merged.eachFileRecurse { if (it.isFile() && !wanted.containsKey(merged.toPath().relativize(it.toPath()).toString().replace('\\', '/'))) it.delete() }
+// Up to 1.21.5 the GUI draws with a 3D MatrixStack and RenderLayers instead of Matrix3x2fStack and RenderPipelines.
+// Instead of a copy of every GUI file, the shared source is rewritten while merging: getMatrices() goes through
+// compat.M2 (the 2D calls on a MatrixStack) and GUI_TEXTURED becomes RenderLayer::getGuiTextured.
+def stackGui = ['1.21.5', '1.21.4', '1.21.3', '1.21.1', '1.20.6', '1.20.4', '1.20.2', '1.20.1', '1.19.4', '1.19.3', '1.19.2', '1.18.2', '1.18.1', '1.17.1', '1.17', '1.16.5', '1.16.1', '1.15.2'].contains(mc)
+def old4 = ['1.21.4', '1.21.3', '1.21.1', '1.20.6', '1.20.4', '1.20.2', '1.20.1', '1.19.4', '1.19.3', '1.19.2', '1.18.2', '1.18.1', '1.17.1', '1.17', '1.16.5', '1.16.1', '1.15.2'].contains(mc)
+def old3 = ['1.21.3', '1.21.1', '1.20.6', '1.20.4', '1.20.2', '1.20.1', '1.19.4', '1.19.3', '1.19.2', '1.18.2', '1.18.1', '1.17.1', '1.17', '1.16.5', '1.16.1', '1.15.2'].contains(mc)
+def old1 = ['1.21.1', '1.20.6', '1.20.4', '1.20.2', '1.20.1', '1.19.4', '1.19.3', '1.19.2', '1.18.2', '1.18.1', '1.17.1', '1.17', '1.16.5', '1.16.1', '1.15.2'].contains(mc)
+def old0 = ['1.20.6', '1.20.4', '1.20.2', '1.20.1', '1.19.4', '1.19.3', '1.19.2', '1.18.2', '1.18.1', '1.17.1', '1.17', '1.16.5', '1.16.1', '1.15.2'].contains(mc)
+// before 1.20.5: no data components (item NBT), Java 17
+def nbt = ['1.20.4', '1.20.2', '1.20.1', '1.19.4', '1.19.3', '1.19.2', '1.18.2', '1.18.1', '1.17.1', '1.17', '1.16.5', '1.16.1', '1.15.2'].contains(mc)
+// before 1.20.3: renderButton, older packages, IntegratedServerLoader.start(parent, name), no MutableText.withColor
+def pre3 = ['1.20.2', '1.20.1', '1.19.4', '1.19.3', '1.19.2', '1.18.2', '1.18.1', '1.17.1', '1.17', '1.16.5', '1.16.1', '1.15.2'].contains(mc)
+// 1.20.1: no SkinTextures, authlib 4, renderBackground(DrawContext), mouseScrolled with one amount, no GUI sprites
+def pre2 = ['1.20.1', '1.19.4', '1.19.3', '1.19.2', '1.18.2', '1.18.1', '1.17.1', '1.17', '1.16.5', '1.16.1', '1.15.2'].contains(mc)
+// 1.19.4: no DrawContext yet (MatrixStack + DrawableHelper), see compat.DrawContext
+def pre20 = ['1.19.4', '1.19.3', '1.19.2', '1.18.2', '1.18.1', '1.17.1', '1.17', '1.16.5', '1.16.1', '1.15.2'].contains(mc)
+// 1.19.3: ModelTransformation.Mode, no item tool tags, no limbAnimator, no keyboard/mouse navigation type, drawEntity without matrices
+def pre19 = ['1.19.3', '1.19.2', '1.18.2', '1.18.1', '1.17.1', '1.17', '1.16.5', '1.16.1', '1.15.2'].contains(mc)
+// before 1.19.3: Minecraft has its own math (Matrix4f, Quaternion, Vec3f) instead of JOML; OBI brings JOML along (MIT licence, jar in jar)
+// and changes the matrices where they meet Minecraft's, old registries (Registry.ITEM), Shader instead of ShaderProgram
+def nojoml = ['1.19.2', '1.18.2', '1.18.1', '1.17.1', '1.17', '1.16.5', '1.16.1', '1.15.2'].contains(mc)
+// before 1.19: LiteralText/TranslatableText, no chat signing (ProfileKeys), older world creation
+def pre119 = ['1.18.2', '1.18.1', '1.17.1', '1.17', '1.16.5', '1.16.1', '1.15.2'].contains(mc)
+def pre1182 = ['1.18.1', '1.17.1', '1.17', '1.16.5', '1.16.1', '1.15.2'].contains(mc)
+// 1.18 (one jar with 1.18.1): a few yarn names differ, only for compiling the game test against 1.18
+def yarn118 = project.findProperty('game') == '1.18'
+// 1.17: Java 16
+def pre118 = ['1.17.1', '1.17', '1.16.5', '1.16.1', '1.15.2'].contains(mc)
+// 1.17: the yarn names of 1.17 differ a lot (openScreen, getTag ...) and a few calls changed in 1.17.1
+def pre1171 = ['1.17', '1.16.5', '1.16.1', '1.15.2'].contains(mc)
+// 1.16.5: no core shaders (fixed-function GL, see compat.Prog), no entity model layers, int draw modes, Java 16 jar
+def pre117 = ['1.16.5', '1.16.1', '1.15.2'].contains(mc)
+// 1.16.1: no OrderedText (text is StringVisitable), sky angle and text drawing without yarn names
+def pre1162 = ['1.16.1', '1.15.2'].contains(mc)
+// 1.15.2: GUI without MatrixStack, Text as Component (no Style colours by int), older registries
+def pre116 = ['1.15.2'].contains(mc)
+// 1.17: VertexConsumer has no color(int argb) yet: .color(x) with one argument becomes the four channels
+def argbColor = { String text ->
+    def out = new StringBuilder()
+    int i = 0
+    while (true) {
+        int at = text.indexOf('.color(', i)
+        if (at < 0) { out.append(text.substring(i)); break }
+        int start = at + 7, depth = 1, j = start
+        boolean comma = false
+        while (depth > 0) {
+            char ch = text.charAt(j)
+            if (ch == (char) '(') depth++
+            else if (ch == (char) ')') depth--
+            else if (ch == (char) ',' && depth == 1) comma = true
+            j++
+        }
+        String arg = text.substring(start, j - 1)
+        out.append(text, i, at)
+        if (comma || arg.trim().isEmpty()) out.append(text, at, j)
+        else out.append(".color(($arg) >>> 16 & 255, ($arg) >>> 8 & 255, ($arg) & 255, ($arg) >>> 24)")
+        i = j
+    }
+    out.toString()
+}
+// 1.16.5: call(x) becomes call(wrap(x)) for every call with one argument, e.g. Style.withColor(int) -> withColor(TextColor.fromRgb(int))
+def wrapCall = { String text, String call, String wrap ->
+    def out = new StringBuilder()
+    int i = 0
+    while (true) {
+        int at = text.indexOf(call, i)
+        if (at < 0) { out.append(text.substring(i)); break }
+        int start = at + call.length(), depth = 1, j = start
+        while (depth > 0) {
+            char ch = text.charAt(j)
+            if (ch == (char) '(') depth++
+            else if (ch == (char) ')') depth--
+            j++
+        }
+        out.append(text, i, start).append(wrap).append(text, start, j - 1).append(')').append(')')
+        i = j
+    }
+    out.toString()
+}
+def rewrite0 = { String name, String text ->
+    // 1.19.4: the own DrawContext (compat) everywhere, also in the compat files
+    if (pre20 && name.endsWith('.java') && !name.endsWith('compat/DrawContext.java')) text = text.replace('net.minecraft.client.gui.DrawContext', 'de.onyx.cosmetics.compat.DrawContext')
+    if (!stackGui || !name.endsWith('.java') || name.contains('/compat/')) return text
+    text = text.replace('\r\n', '\n').replaceAll(/(\w+)\.getMatrices\(\)/, 'de.onyx.cosmetics.compat.M2.of($1)')
+        .replace('RenderPipelines.GUI_TEXTURED', 'net.minecraft.client.render.RenderLayer::getGuiTextured')
+    // renamed or newer calls: compat.V does them the way of this version
+    [['if (mc.world != null) mc.world.disconnect(ClientWorld.QUITTING_MULTIPLAYER_TEXT);\n        if (own) mc.disconnectWithSavingScreen();\n        else mc.disconnectWithProgressScreen();',
+      'de.onyx.cosmetics.compat.V.leave(mc, own);'],
+     ['mc.world.disconnect(net.minecraft.text.Text.translatable("menu.savingLevel"))', 'mc.world.disconnect()'],
+     ['getGameVersion().name()', 'getGameVersion().getName()'],
+     // mixins on GUI draw calls: RenderPipeline -> Function<Identifier, RenderLayer>
+     ['(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/util/Identifier;', '(Ljava/util/function/Function;Lnet/minecraft/util/Identifier;'],
+     ['com.mojang.blaze3d.pipeline.RenderPipeline p, net.minecraft.util.Identifier', 'java.util.function.Function<net.minecraft.util.Identifier, net.minecraft.client.render.RenderLayer> p, net.minecraft.util.Identifier'],
+     ['g.addPlayerSkin(', 'de.onyx.cosmetics.compat.V.playerSkin(g, '],
+     ['st.itemRenderState.getModelBoundingBox()', 'de.onyx.cosmetics.compat.V.box(st.itemRenderState)'],
+     ['g.addEntity(st, ', 'de.onyx.cosmetics.compat.V.item(g, st, '],
+     ['    @Override\n    public void collectVertices', '    public void collectVertices']].each { text = text.replace(it[0], it[1]) }
+    if (old4) {
+        // 1.21.4: no RenderPipelines yet, older names for item modes, model parts, render states and textures
+        text = text.replace('import net.minecraft.client.gl.RenderPipelines;\n', '')
+            .replace('ItemDisplayContext', 'ModelTransformationMode')
+            .replace('.applyTransform(', '.rotate(')
+            .replace('inv.getSelectedSlot()', 'inv.selectedSlot')
+            .replace('this.lastHeadYaw', 'this.prevHeadYaw').replace('this.lastPitch', 'this.prevPitch')
+            .replace('s.limbSwingAmplitude', 's.limbAmplitudeMultiplier')
+            .replace('img.imageId()', 'img.pointer')
+            .replace('st.entityType = EntityType.ITEM;\n', '')
+            .replace('getItemModelManager().clearAndUpdate(', 'getItemModelManager().update(')
+            .replace('updateForLivingEntity(backItem, weapon, ModelTransformationMode.FIXED, mc.player)', 'updateForLivingEntity(backItem, weapon, ModelTransformationMode.FIXED, false, mc.player)')
+            .replace('super(() -> name, img);', 'super(img);')
+            .replace('ScreenshotRecorder.takeScreenshot(mc.getFramebuffer(), img -> Util.getIoWorkerExecutor().execute(() -> save(img, icon, big)));',
+                     'NativeImage img = ScreenshotRecorder.takeScreenshot(mc.getFramebuffer());\n            Util.getIoWorkerExecutor().execute(() -> save(img, icon, big));')
+            .replaceAll(/new NativeImageBackedTexture\(\(\) -> [^,]+, /, 'new NativeImageBackedTexture(')
+    }
+    if (old3) {
+        // 1.21.3: no item model definitions, no special models, no ItemRenderState (see LegacyItems)
+        text = text.replace('st.renderedAmount = 1;', 'st.stack = stack;')
+            .replace('mc.getItemModelManager().update(st.itemRenderState, stack, ModelTransformationMode.FIXED, mc.world, null, 0);',
+                     'st.model = mc.getItemRenderer().getModel(stack, mc.world, null, 0);')
+            .replace('if (st.itemRenderState.isEmpty()) return;', 'if (stack.isEmpty()) return;')
+            .replace('de.onyx.cosmetics.compat.V.box(st.itemRenderState)', 'de.onyx.cosmetics.compat.V.box(st)')
+            .replace('import net.minecraft.client.render.item.ItemRenderState;\n', '')
+            .replace('    private final ItemRenderState backItem = new ItemRenderState();\n', '')
+            .replace('                mc.getItemModelManager().updateForLivingEntity(backItem, weapon, ModelTransformationMode.FIXED, false, mc.player);\n', '')
+            .replace('backItem.render(matrices, queue, light, OverlayTexture.DEFAULT_UV);',
+                     'mc.getItemRenderer().renderItem(mc.player, weapon, ModelTransformationMode.FIXED, false, matrices, queue, mc.world, light, OverlayTexture.DEFAULT_UV, mc.player.getId());')
+            .replace('public final class MeshModel implements SimpleSpecialModelRenderer {', 'public final class MeshModel {')
+            .replace('import net.minecraft.client.render.item.model.special.SimpleSpecialModelRenderer;\n', '')
+            .replace('import net.minecraft.client.render.item.model.special.SpecialModelRenderer;\n', '')
+            .replace('    @Override\n    public void render(', '    public void render(')
+            .replaceAll(/(?s)\n    public record Unbaked\(String id\) implements SpecialModelRenderer\.Unbaked \{.*?\n    \}\n/, '\n')
+            .replace('import de.onyx.cosmetics.mixin.SpecialModelTypesAccessor;\n', '')
+            .replace('SpecialModelTypesAccessor.onyx$idMapper().put(MeshModel.TYPE, MeshModel.Unbaked.CODEC);', '// 1.21.3: no special models, LegacyItems reads the item definitions itself')
+            .replace('getLoadedEntityModels()', 'getEntityModelLoader()')
+            .replace('r.setStrictness(com.google.gson.Strictness.LENIENT);', 'r.setLenient(true);')
+            .replace('render(Lnet/minecraft/client/render/entity/equipment/EquipmentModel$LayerType;Lnet/minecraft/registry/RegistryKey;', 'render(Lnet/minecraft/item/equipment/EquipmentModel$LayerType;Lnet/minecraft/util/Identifier;')
+    }
+    if (old1) {
+        // 1.21.1: no render states (compat.state copies, filled from the entity), GUI textures without RenderLayer,
+        // NativeImage colours in ABGR, older entity names
+        text = text.replace('net.minecraft.client.render.entity.state.', 'de.onyx.cosmetics.compat.state.')
+            .replace('net.minecraft.item.ModelTransformationMode', 'net.minecraft.client.render.model.json.ModelTransformationMode')
+            .replace('Lnet/minecraft/item/ModelTransformationMode;', 'Lnet/minecraft/client/render/model/json/ModelTransformationMode;')
+            .replaceAll(/(\w+)\.drawTexture\(net\.minecraft\.client\.render\.RenderLayer::getGuiTextured, /, 'de.onyx.cosmetics.compat.V.tex($1, ')
+            .replaceAll(/(\w+)\.setColorArgb\(/, 'de.onyx.cosmetics.compat.V.setArgb($1, ')
+            .replaceAll(/(\w+)\.getColorArgb\(/, 'de.onyx.cosmetics.compat.V.getArgb($1, ')
+            .replace('AbstractBoatEntity', 'BoatEntity')
+            .replace('type.create(w, SpawnReason.LOAD)', 'type.create(w)')
+            .replace('EntityPose.GLIDING', 'EntityPose.FALL_FLYING')
+            .replace('GLIDING_FLAG_INDEX', 'FALL_FLYING_FLAG_INDEX')
+            .replace('!s.equippedChestStack.contains(DataComponentTypes.GLIDER)', '!s.equippedChestStack.isOf(net.minecraft.item.Items.ELYTRA)')
+            .replace('mc.getNetworkHandler().fetchProfileKey();', 'mc.getProfileKeys().fetchKeyPair().thenAcceptAsync(k -> k.ifPresent(mc.getNetworkHandler()::updateKeyPair), mc);')
+            .replace('m.getRootPart().traverse().forEach(part -> part.resetTransform());',
+                     'java.util.stream.Stream.of(m.head, m.hat, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg, m.jacket, m.leftSleeve, m.rightSleeve, m.leftPants, m.rightPants).flatMap(net.minecraft.client.model.ModelPart::traverse).forEach(part -> part.resetTransform());')
+            .replace('.setPaddlesMoving(', '.setPaddleMovings(')
+            .replace('RenderPhase.POSITION_COLOR_PROGRAM', 'RenderPhase.COLOR_PROGRAM')
+            // the model-view stack only takes effect with applyModelViewMatrix (gone in 1.21.2): sky dome, ground effects, shader sky
+            .replaceAll(/(?m)^(\s*)(mv\.(?:mul|scale)\([^\n]*\);|mv\.popMatrix\(\);)$/, '$1$2\n$1RenderSystem.applyModelViewMatrix();')
+            // no item_model component: the design of a preview is marked in custom data, LegacyItems reads it
+            .replace('st.set(net.minecraft.component.DataComponentTypes.ITEM_MODEL, net.minecraft.util.Identifier.of("onyx", "d_" + w.id()));',
+                     'de.onyx.cosmetics.LegacyItems.mark(st, net.minecraft.util.Identifier.of("onyx", "d_" + w.id()));')
+            .replace('        Identifier key = stack.get(DataComponentTypes.ITEM_MODEL);\n', '        Identifier key = modelKey(stack);\n')
+            .replace('    public static Pick pick(ItemStack stack, ', '''    /** 1.21.1 has no item_model component: a preview names its design in custom data, everything else goes by its item. */
+    public static void mark(ItemStack stack, Identifier model) {
+        var nbt = new net.minecraft.nbt.NbtCompound();
+        nbt.putString("obi_model", model.toString());
+        stack.set(DataComponentTypes.CUSTOM_DATA, net.minecraft.component.type.NbtComponent.of(nbt));
+    }
+
+    static Identifier modelKey(ItemStack stack) {
+        var data = stack.get(DataComponentTypes.CUSTOM_DATA);
+        if (data != null && data.contains("obi_model")) {
+            Identifier id = Identifier.tryParse(data.copyNbt().getString("obi_model"));
+            if (id != null) return id;
+        }
+        return net.minecraft.registry.Registries.ITEM.getId(stack.getItem());
+    }
+
+    public static Pick pick(ItemStack stack, ''')
+    }
+    if (old0) {
+        // 1.20.6: every vertex ends with next(), buffers come from the Tessellator, identifiers are made with new
+        text = text.replace('Identifier.ofVanilla(', 'Identifier.of("minecraft", ')
+            .replace('ModelIdentifier.ofInventoryVariant(', 'de.onyx.cosmetics.compat.V.inventoryModel(')
+            .replace('net.minecraft.block.enums.CameraSubmersionType', 'net.minecraft.client.render.CameraSubmersionType')
+            .replace('net.minecraft.entity.player.PlayerModelPart', 'net.minecraft.client.render.entity.PlayerModelPart')
+            .replace('import net.minecraft.client.render.BuiltBuffer;', '')
+            .replace('import net.minecraft.client.util.BufferAllocator;', '')
+            .replace('BuiltBuffer buffer, Operation<Void> draw', 'net.minecraft.client.render.BufferBuilder.BuiltBuffer buffer, Operation<Void> draw')
+            .replace('Lnet/minecraft/client/render/BuiltBuffer;', 'Lnet/minecraft/client/render/BufferBuilder$BuiltBuffer;')
+            .replace('buffer.close();', 'buffer.release();')
+            // GameRenderer.renderWorld(float, long) and WorldRenderer.render(float, long, ...) instead of a RenderTickCounter
+            .replace('RenderTickCounter counter, CallbackInfo ci', 'float tickDelta, long limitTime, CallbackInfo ci')
+            .replace('RenderTickCounter t, CallbackInfo ci', 'float tickDelta, long limitTime, CallbackInfo ci')
+            .replace('RenderTickCounter ticks, boolean blockOutlines,', 'float tickDelta, long limitTime, boolean blockOutlines,')
+            // SkyDome.upload: the shared Tessellator buffer, uploaded right away
+            .replace('''        try (BufferAllocator alloc = new BufferAllocator(Math.max(1, vertices) * VertexFormats.POSITION_COLOR.getVertexSizeByte())) {
+            BufferBuilder b = new BufferBuilder(alloc, VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+            fill.run(b);
+            BuiltBuffer built = b.endNullable();''', '''        {
+            BufferBuilder b = net.minecraft.client.render.Tessellator.getInstance().getBuffer();
+            b.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+            fill.run(b);
+            BufferBuilder.BuiltBuffer built = b.endNullable();''')
+            // ObiFx ground: RenderLayer.draw ends the buffer itself
+            .replace('''        try (BufferAllocator alloc = new BufferAllocator(count * VertexFormats.POSITION_COLOR.getVertexSizeByte())) {
+            BufferBuilder b = new BufferBuilder(alloc, VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+            GROUND.mesh(now, cx, cy, cz, (x, y, z, c) -> b.vertex(x, y, z).color(c));
+            BuiltBuffer built = b.endNullable();
+            if (built == null) return;''', '''        {
+            BufferBuilder b = net.minecraft.client.render.Tessellator.getInstance().getBuffer();
+            b.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+            GROUND.mesh(now, cx, cy, cz, (x, y, z, c) -> b.vertex(x, y, z).color(c).next());''')
+            .replace('            layer().draw(built);', '            layer().draw(b, com.mojang.blaze3d.systems.VertexSorter.BY_DISTANCE);')
+            // the other vertices: next() at the end of each
+            .replace('.normal((blur + 0.1f) / 127f, (ring + 0.1f) / 127f, (extra + 0.1f) / 127f);', '.normal((blur + 0.1f) / 127f, (ring + 0.1f) / 127f, (extra + 0.1f) / 127f).next();')
+            .replace('.normal(entry, nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]);', '.normal(entry, nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]).next();')
+            .replace('(x, y, z, c) -> vc.vertex(entry, x, y, z).color(c),', '(x, y, z, c) -> vc.vertex(entry, x, y, z).color(c).next(),')
+            .replaceAll(/(b\.vertex\(p\[[ijk] \* 3\], p\[[ijk] \* 3 \+ 1\], p\[[ijk] \* 3 \+ 2\]\)\.color\(c\[[ijk]\]\));/, '$1.next();')
+            .replace('.color(m.argb(i, 1));', '.color(m.argb(i, 1)).next();')
+            .replace('.color((Math.round((float) a * 255f) << 24) | (c & 0xFFFFFF))));', '.color((Math.round((float) a * 255f) << 24) | (c & 0xFFFFFF)).next()));')
+            .replace('.overlay(overlay).light(light).normal(e, nx, ny, nz);', '.overlay(overlay).light(light).normal(e, nx, ny, nz).next();')
+            .replace('vc.vertex(v.x, v.y, v.z, argb, 0.5f, 0.5f, OverlayTexture.DEFAULT_UV, lit ? FULL : light, vx, vy, vz);',
+                     'vc.vertex(v.x, v.y, v.z, ((argb >> 16) & 255) / 255f, ((argb >> 8) & 255) / 255f, (argb & 255) / 255f, (argb >>> 24) / 255f, 0.5f, 0.5f, OverlayTexture.DEFAULT_UV, lit ? FULL : light, vx, vy, vz);')
+    }
+    if (nbt) {
+        // 1.20.4: item NBT instead of data components, Matrix4f/Matrix3f instead of MatrixStack.Entry in vertex calls,
+        // a MatrixStack as model-view stack, no mace, a few older names
+        text = text.replace('import net.minecraft.component.DataComponentTypes;\n', '')
+            .replace('stack.set(DataComponentTypes.CUSTOM_DATA, net.minecraft.component.type.NbtComponent.of(nbt));', 'stack.getOrCreateNbt().copyFrom(nbt);')
+            .replace('var data = stack.get(DataComponentTypes.CUSTOM_DATA);', 'var data = stack.getNbt();')
+            .replace('data.copyNbt().getString("obi_model")', 'data.getString("obi_model")')
+            .replace('w.getStarBrightness(', 'w.method_23787(')
+            .replaceAll(/\.vertex\((entry|e), /, '.vertex($1.getPositionMatrix(), ')
+            .replaceAll(/\.normal\((entry|e), /, '.normal($1.getNormalMatrix(), ')
+            .replaceAll(/(\w+)\.transformNormal\(([^;]*), (\w+)\);/, '$1.getNormalMatrix().transform($2, $3).normalize();')
+            .replace('import org.joml.Matrix4fStack;\n', '')
+            .replace('Matrix4fStack mv = RenderSystem.getModelViewStack();', 'net.minecraft.client.util.math.MatrixStack mv = RenderSystem.getModelViewStack();')
+            .replace('mv.pushMatrix();', 'mv.push();')
+            .replace('mv.popMatrix();', 'mv.pop();')
+            .replace('mv.mul(', 'mv.multiplyPositionMatrix(')
+            .replace('mv.identity().rotate(mc.gameRenderer.getCamera().getRotation().conjugate(new Quaternionf()));',
+                     'mv.loadIdentity();\n        mv.multiply(mc.gameRenderer.getCamera().getRotation().conjugate(new Quaternionf()));')
+            .replace('mv.scale(mc.options.getClampedViewDistance() * 16 * 4 * 0.9f / 130f);',
+                     'float far = mc.options.getClampedViewDistance() * 16 * 4 * 0.9f / 130f;\n        mv.scale(far, far, far);')
+            .replace('packs.getIds()', 'packs.getNames()').replace('packs.getEnabledIds()', 'packs.getEnabledNames()')
+            .replace('net.minecraft.util.StringHelper.isValidChar(', 'net.minecraft.SharedConstants.isValidChar(')
+            .replace('case "mace" -> Items.MACE;', 'case "mace" -> Items.AIR;')
+            .replace('s.isOf(Items.MACE) ? 3 : ', '')
+            .replace('ServerInfo.ServerType.OTHER), false, null);', 'ServerInfo.ServerType.OTHER), false);')
+            .replace('new AdvancementsScreen(mc.player.networkHandler.getAdvancementHandler(), sc)', 'new AdvancementsScreen(mc.player.networkHandler.getAdvancementHandler())')
+            .replaceAll(/mc\.disconnect\(([^;]*), false\);/, 'mc.disconnect($1);')
+            // mixins: renderWorld and renderSky take a MatrixStack, renderClouds and render one Matrix4f less
+            .replace('float tickDelta, long limitTime, CallbackInfo ci', 'float tickDelta, long limitTime, net.minecraft.client.util.math.MatrixStack worldMatrices, CallbackInfo ci')
+            .replace('renderSky(Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;F', 'renderSky(Lnet/minecraft/client/util/math/MatrixStack;Lorg/joml/Matrix4f;F')
+            .replaceAll(/Matrix4f view, Matrix4f projection, (float tickDelta, Camera camera, boolean thickFog, Runnable fogCallback,\s*CallbackInfo ci), @Local\(ordinal = 0\) MatrixStack matrices\)/, 'MatrixStack matrices, Matrix4f projection, $1)')
+            .replace('renderClouds(Lnet/minecraft/client/util/math/MatrixStack;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;FDDD)V', 'renderClouds(Lnet/minecraft/client/util/math/MatrixStack;Lorg/joml/Matrix4f;FDDD)V')
+            .replace('MatrixStack matrices, Matrix4f view, Matrix4f projection, float tickDelta, double x', 'MatrixStack matrices, Matrix4f projection, float tickDelta, double x')
+            .replaceAll(/obi.ground\(float tickDelta, long limitTime, boolean blockOutlines, Camera camera, GameRenderer gameRenderer, LightmapTextureManager lightmap,\s*Matrix4f view, Matrix4f projection, CallbackInfo ci, @Local\(ordinal = 0\) MatrixStack matrices\)/,
+                        'obi\\$ground(MatrixStack matrices, float tickDelta, long limitTime, boolean blockOutlines, Camera camera, GameRenderer gameRenderer, LightmapTextureManager lightmap, Matrix4f projection, CallbackInfo ci)')
+            .replace('@Inject(method = "getStarBrightness"', '@Inject(method = "method_23787"')
+    }
+    if (pre3) {
+        text = text.replace('protected void renderWidget(DrawContext g', 'public void renderButton(DrawContext g') // public: 1.20 declares it public
+            .replace('WrapOperation(method = "renderWidget"', 'WrapOperation(method = "renderButton"')
+            .replace('import net.minecraft.client.gui.screen.world.LevelLoadingScreen;', 'import net.minecraft.client.gui.screen.LevelLoadingScreen;')
+            .replace('net.minecraft.server.WorldGenerationProgressTracker', 'net.minecraft.client.gui.WorldGenerationProgressTracker')
+            .replace('import net.minecraft.client.gui.screen.multiplayer.ConnectScreen;', 'import net.minecraft.client.gui.screen.ConnectScreen;')
+            .replace('import net.minecraft.util.NetworkUtils;', 'import net.minecraft.client.util.NetworkUtils;')
+            .replace('new IntegratedServerLoader(mc, storage).start("world", () -> fail(mc, "start was cancelled"));',
+                     'new IntegratedServerLoader(mc, storage).start(new net.minecraft.client.gui.screen.TitleScreen(), "world");')
+            .replace('mc.createIntegratedServerLoader().start(c.getName(), () -> mc.setScreen(sc));', 'mc.createIntegratedServerLoader().start(sc, c.getName());')
+            .replace('return s.isSelectable() && !s.isLocked() && !s.isUnavailable() && !s.requiresConversion()\n            && !s.shouldPromptBackup() && !s.wouldBeDowngraded() && s.isVersionAvailable();',
+                     'return !s.isLocked() && !s.isUnavailable() && !s.requiresConversion()\n            && !s.isDifferentVersion() && !s.isFutureLevel() && s.isVersionAvailable();')
+            .replace('.withColor(0x8C8A96)', '.styled(st0 -> st0.withColor(0x8C8A96))')
+            .replace('.withColor(ObiPeers.color(msg.role()))', '.styled(st0 -> st0.withColor(ObiPeers.color(msg.role())))')
+            .replace('.withColor(Ui.light(Ui.accent(), 0.5f))', '.styled(st0 -> st0.withColor(Ui.light(Ui.accent(), 0.5f)))')
+            .replace('.withColor(0xECE8F5)', '.styled(st0 -> st0.withColor(0xECE8F5))')
+    }
+    if (pre2) {
+        // 1.20.1: skins one by one (compat.SkinTextures), authlib 4, renderBackground(DrawContext), scrolling with one amount
+        text = text.replace('net.minecraft.client.util.SkinTextures', 'de.onyx.cosmetics.compat.SkinTextures')
+            .replaceAll(/([\w.]+)\.getSkinTextures\(\)/, 'de.onyx.cosmetics.compat.SkinTextures.of($1)')
+            .replace('DefaultSkinHelper.getSkinTextures(', 'de.onyx.cosmetics.compat.SkinTextures.byDefault(')
+            .replace('mc.getSkinProvider().getSkinTexturesSupplier(', 'de.onyx.cosmetics.compat.SkinTextures.supplier(')
+            .replace('mc.getGameProfile()', 'mc.getSession().getProfile()')
+            .replace('var r = mc.getSessionService().fetchProfile(uuid(id), false);\n                if (r != null) g = r.profile();',
+                     'g = mc.getSessionService().fillProfileProperties(new GameProfile(uuid(id), null), false);')
+            .replace('var r = mc.getSessionService().fetchProfile(ObiSocial.uuid(ObiSocial.me), true);\n            if (r != null) for (var t : r.profile().getProperties().get("textures")) if (t.signature() != null) {',
+                     'var r = mc.getSessionService().fillProfileProperties(new com.mojang.authlib.GameProfile(ObiSocial.uuid(ObiSocial.me), null), true);\n            if (r != null) for (var t : r.getProperties().get("textures")) if (t.getSignature() != null) {')
+            .replace('o.addProperty("value", t.value());', 'o.addProperty("value", t.getValue());')
+            .replace('o.addProperty("signature", t.signature());', 'o.addProperty("signature", t.getSignature());')
+            .replace('findProfilesByNames(new String[]{n}, new com.mojang.authlib.ProfileLookupCallback() {', 'findProfilesByNames(new String[]{n}, com.mojang.authlib.Agent.MINECRAFT, new com.mojang.authlib.ProfileLookupCallback() {')
+            .replace('public void onProfileLookupFailed(String name, Exception e) {}', 'public void onProfileLookupFailed(GameProfile name, Exception e) {}')
+            .replace(', at, ServerInfo.ServerType.OTHER)', ', at, false)')
+            .replace('e != null && e.isRealm()', 'mc.isConnectedToRealms()')
+            .replace('w.addEntity(actor);', 'w.addEntity(actor.getId(), actor);')
+            .replace('w.addEntity(b);', 'w.addEntity(b.getId(), b);')
+            .replace('public void renderBackground(DrawContext g, int mouseX, int mouseY, float delta) {', 'public void renderBackground(DrawContext g) {')
+            .replace('super.renderBackground(g, mouseX, mouseY, delta)', 'super.renderBackground(g)')
+            .replace('public boolean mouseScrolled(double mx, double my, double dx, double dy) {', 'public boolean mouseScrolled(double mx, double my, double dy) {')
+            .replace('public boolean mouseScrolled(double x, double y, double h, double v) {', 'public boolean mouseScrolled(double x, double y, double v) {')
+            .replace('InventoryScreen.drawEntity(g, (int) (x * Kit.U), (int) ((y + 20) * Kit.U), (int) ((x + fw) * Kit.U), (int) ((y + ch - 40) * Kit.U),\n            (int) (210 * Kit.U), 0.0625f, m.mouseX() * Kit.U, (y + ch * 0.35f) * Kit.U, mc.player);',
+                     'InventoryScreen.drawEntity(g, (int) ((x + fw / 2f) * Kit.U), (int) ((y + ch - 40) * Kit.U), (int) (210 * Kit.U),\n            (x + fw / 2f - m.mouseX()) * Kit.U, 0f, mc.player);')
+            .replace('box.getLengthX()', 'box.getXLength()').replace('box.getLengthY()', 'box.getYLength()').replace('box.getLengthZ()', 'box.getZLength()')
+            .replace('self.shouldShowMenu()', '((GameMenuAccessor) self).obi$showMenu()')
+            // Screen.render does not draw the background by itself yet: the OBI menu asks for it (dims the world and the chat)
+            .replace('public void render(DrawContext g, int mouseX, int mouseY, float delta) {\n        long t = now();', 'public void render(DrawContext g, int mouseX, int mouseY, float delta) {\n        renderBackground(g);\n        long t = now();')
+            .replace('GameMenuScreen p && p.shouldShowMenu()', 'GameMenuScreen p && ((de.onyx.cosmetics.mixin.GameMenuAccessor) p).obi$showMenu()')
+            .replace('"Lnet/minecraft/client/render/TexturedRenderLayers;getArmorTrims(Z)Lnet/minecraft/client/render/RenderLayer;"))\n    private RenderLayer obi$trims(boolean decal, Operation<RenderLayer> vanilla) {\n        return ArmorFade.alpha < 1f ? RenderLayer.getEntityTranslucent(TexturedRenderLayers.ARMOR_TRIMS_ATLAS_TEXTURE) : vanilla.call(decal);',
+                     '"Lnet/minecraft/client/render/TexturedRenderLayers;getArmorTrims()Lnet/minecraft/client/render/RenderLayer;"))\n    private RenderLayer obi$trims(Operation<RenderLayer> vanilla) {\n        return ArmorFade.alpha < 1f ? RenderLayer.getEntityTranslucent(TexturedRenderLayers.ARMOR_TRIMS_ATLAS_TEXTURE) : vanilla.call();')
+    }
+    if (pre20) {
+        // 1.19.4: Minecraft hands screens and widgets a MatrixStack; OBI wraps it in compat.DrawContext
+        text = text.replace('public void renderButton(DrawContext g, int mouseX, int mouseY, float delta) {',
+                            'public void renderButton(net.minecraft.client.util.math.MatrixStack obi$m, int mouseX, int mouseY, float delta) {\n        DrawContext g = DrawContext.of(obi$m);')
+            .replace('public void render(DrawContext g, int mouseX, int mouseY, float delta) {',
+                     'public void render(net.minecraft.client.util.math.MatrixStack obi$m, int mouseX, int mouseY, float delta) {\n        DrawContext g = DrawContext.of(obi$m);')
+            .replace('public void renderBackground(DrawContext g) {', 'public void renderBackground(net.minecraft.client.util.math.MatrixStack g) {')
+            .replace('        renderBackground(g);\n', '        renderBackground(g.getMatrices());\n')
+            .replace('super.render(g, mouseX, mouseY, delta)', 'super.render(g.getMatrices(), mouseX, mouseY, delta)')
+            .replaceAll('private void (obi\\$\\w+)\\(DrawContext g, int mouseX, int mouseY, float delta, CallbackInfo ci\\) \\{',
+                        'private void $1(net.minecraft.client.util.math.MatrixStack obi\\$m, int mouseX, int mouseY, float delta, CallbackInfo ci) {\n        DrawContext g = DrawContext.of(obi\\$m);')
+            .replace('InventoryScreen.drawEntity(g, ', 'InventoryScreen.drawEntity(g.getMatrices(), ')
+            .replace('ServerInfo(Ui.tr("Welt von ", "World of ") + person(party.host().id()).name, at, false), false);', 'ServerInfo(Ui.tr("Welt von ", "World of ") + person(party.host().id()).name, at, false));')
+            .replace('RenderPhase.ITEM_ENTITY_TARGET', 'RenderPhase.ITEM_TARGET')
+            .replace('new VertexBuffer(VertexBuffer.Usage.STATIC)', 'new VertexBuffer()')
+            .replace('layer().draw(b, com.mojang.blaze3d.systems.VertexSorter.BY_DISTANCE);', 'layer().draw(b, 0, 0, 0);')
+            .replace('private void obi$menuBackground(DrawContext g, CallbackInfo ci) {', 'private void obi$menuBackground(net.minecraft.client.util.math.MatrixStack obi$m, CallbackInfo ci) {\n        DrawContext g = DrawContext.of(obi$m);')
+            // the glint is part of renderArmorParts in 1.19.4: it stays while armour fades
+            .replace('''    /** The enchantment glint cannot be see-through: it goes as soon as the piece does. */
+    @Inject(method = "renderGlint", at = @At("HEAD"), cancellable = true)
+    private void obi$glint(MatrixStack matrices, VertexConsumerProvider vcp, int light, BipedEntityModel<?> model, CallbackInfo ci) {
+        if (ArmorFade.alpha < 1f) ci.cancel();
+    }
+''', '')
+    }
+    if (pre19) {
+        text = text.replace('InventoryScreen.drawEntity(g.getMatrices(), ', 'InventoryScreen.drawEntity(')
+            .replaceAll(/(\w+)\.isIn\(ItemTags\.SWORDS\)/, '(\$1.getItem() instanceof net.minecraft.item.SwordItem)')
+            .replaceAll(/(\w+)\.isIn\(ItemTags\.AXES\)/, '(\$1.getItem() instanceof net.minecraft.item.AxeItem)')
+            .replace('RenderLayer.getDebugQuads()', 'de.onyx.cosmetics.compat.QuadLayer.get()')
+            // focus moves only with Tab in 1.19.3, so a focused widget is always keyboard focus
+            .replace('isFocused() && MinecraftClient.getInstance().getNavigationType().isKeyboard()', 'isFocused()')
+            .replace('getLanguageManager().getLanguage();', 'getLanguageManager().getLanguage().getCode();')
+            // the game test: no ResourcePackManager.enable(name) yet
+            .replace('packs.enable("file/OBI-Designs")', 'obi\$enable(packs, "file/OBI-Designs")')
+            .replace('    static boolean loading(MinecraftClient c)', '''    private static boolean obi\$enable(net.minecraft.resource.ResourcePackManager packs, String name) {
+        var on = new java.util.ArrayList<>(packs.getEnabledNames());
+        if (!packs.getNames().contains(name) || on.contains(name)) return false;
+        on.add(name);
+        packs.setEnabledProfiles(on);
+        return true;
+    }
+
+    static boolean loading(MinecraftClient c)''')
+    }
+    text
+}
+// last pass, also over the compat files: 1.19.3 names for what the rules above produce
+def rewrite = { String name, String text0 ->
+    def text = rewrite0(name, text0)
+    if (pre19 && name.endsWith('.java')) text = text
+            .replace('net/minecraft/client/render/model/json/ModelTransformationMode;', 'net/minecraft/client/render/model/json/ModelTransformation\$Mode;')
+            .replace('import net.minecraft.client.render.model.json.ModelTransformationMode;', 'import net.minecraft.client.render.model.json.ModelTransformation;')
+            .replace('net.minecraft.client.render.model.json.ModelTransformationMode', 'net.minecraft.client.render.model.json.ModelTransformation.Mode')
+            .replaceAll(/\bModelTransformationMode\b/, 'ModelTransformation.Mode')
+            .replace('e.limbAnimator.getSpeed()', 'e.limbDistance')
+            .replace('contains(mode.asString())', 'contains(mode.name().toLowerCase(java.util.Locale.ROOT))')
+    if (nojoml && name.endsWith('.java')) text = text
+            .replace('net.minecraft.util.math.RotationAxis', 'de.onyx.cosmetics.compat.RotationAxis')
+            .replace('net.minecraft.registry.tag.', 'net.minecraft.tag.')
+            .replace('net.minecraft.registry.Registries', 'net.minecraft.util.registry.Registry')
+            .replaceAll(/\bRegistries\./, 'Registry.')
+            .replace('import net.minecraft.client.gl.ShaderProgram;', 'import net.minecraft.client.render.Shader;')
+            .replaceAll(/\bShaderProgram\b/, 'Shader')
+            .replace('RenderPhase.COLOR_PROGRAM', 'RenderPhase.COLOR_SHADER')
+            .replace('RenderPhase.LINES_PROGRAM', 'RenderPhase.LINES_SHADER')
+            .replace('GameRenderer::getPositionColorProgram', 'GameRenderer::getPositionColorShader')
+            .replace('appendClickableNarrations(', 'appendNarrations(')
+            .replace('w.getX(), w.getY(),', 'w.x, w.y,')
+            .replace('id.withPath(p.substring(5))', 'new Identifier(id.getNamespace(), p.substring(5))')
+            // JOML (in the jar) where OBI computes, Minecraft's math where it meets Minecraft
+            .replace('new Matrix4f(de.onyx.cosmetics.compat.M2.of(g).peek().getPositionMatrix())', 'new Matrix4f(de.onyx.cosmetics.compat.J.of(de.onyx.cosmetics.compat.M2.of(g).peek().getPositionMatrix()))')
+            .replace('org.joml.Matrix4f m = t.peek().getPositionMatrix();', 'org.joml.Matrix4f m = de.onyx.cosmetics.compat.J.of(t.peek().getPositionMatrix());')
+            .replace('        ms.multiply(rot);\n', '        ms.multiply(de.onyx.cosmetics.compat.J.q(rot));\n')
+            .replace('return new Matrix4f(m.peek().getPositionMatrix());', 'return de.onyx.cosmetics.compat.J.of(m.peek().getPositionMatrix());')
+            .replace('matrices.multiply(new org.joml.Quaternionf().fromAxisAngleDeg(ax[0], ax[1], ax[2], spin));', 'matrices.multiply(de.onyx.cosmetics.compat.J.q(new org.joml.Quaternionf().fromAxisAngleDeg(ax[0], ax[1], ax[2], spin)));')
+            .replace('mv.multiply(mc.gameRenderer.getCamera().getRotation().conjugate(new Quaternionf()));', 'mv.multiply(de.onyx.cosmetics.compat.J.conjugate(mc.gameRenderer.getCamera().getRotation()));')
+            .replace('if (params != null) params.set(extra);', 'if (params != null) params.set(de.onyx.cosmetics.compat.J.mc(extra));')
+            // Outfit's pen: the entry's matrices once as JOML, then per corner without new objects
+            .replace('        private int k;\n\n        Pen(MatrixStack.Entry e,', '        private int k;\n        private final Matrix4f pm;\n        private final org.joml.Matrix3f nm;\n\n        Pen(MatrixStack.Entry e,')
+            .replace('            this.e = e;\n            this.vc = vc;\n', '            this.e = e;\n            this.pm = de.onyx.cosmetics.compat.J.of(e.getPositionMatrix());\n            this.nm = de.onyx.cosmetics.compat.J.of(e.getNormalMatrix());\n            this.vc = vc;\n')
+            .replace('e.getNormalMatrix().transform(', 'nm.transform(')
+            .replace('e.getPositionMatrix().transformPosition(', 'pm.transformPosition(')
+            .replace('            Matrix4f m = e.getPositionMatrix();\n', '            Matrix4f m = pm;\n')
+            // 1.19.2: Mojang's player certificate is already loaded at start; it signs through ProfileKeys' Signer
+            .replace('''        var keys = mc.getProfileKeys().fetchKeyPair().get(20, TimeUnit.SECONDS).orElseThrow(() -> new IllegalStateException("no player certificate"));
+        var pub = keys.publicKey().data();''', '''        var pub = mc.getProfileKeys().getPublicKey().orElseThrow(() -> new IllegalStateException("no player certificate")).data();
+        var signer = mc.getProfileKeys().getSigner();
+        if (signer == null) throw new IllegalStateException("no player certificate");''')
+            .replace('''        Signature s = Signature.getInstance("SHA256withRSA");
+        s.initSign(keys.privateKey());
+        s.update(("obi-social|" + me + "|" + nonce).getBytes(StandardCharsets.UTF_8));''', '''        byte[] proof = signer.sign(("obi-social|" + me + "|" + nonce).getBytes(StandardCharsets.UTF_8));''')
+            .replace('b64.encodeToString(s.sign())', 'b64.encodeToString(proof)')
+            .replace('            mc.getProfileKeys().fetchKeyPair().thenAcceptAsync(k -> k.ifPresent(mc.getNetworkHandler()::updateKeyPair), mc); // so the party can chat with signed messages\n', '')
+            .replace('i.getGameRules(), i.getDataConfiguration())', 'i.getGameRules(), i.getDataPackSettings())')
+            .replace('net.minecraft.server.command.PublishCommand.getStartedText(port)', 'Text.translatable("commands.publish.started", port)')
+            .replace('mc.getAbuseReportContext().tryShowDraftScreen(mc, sc, () -> leaveWorld(mc), true);', 'leaveWorld(mc); // 1.19.2 keeps no report drafts')
+            .replace('int now = mc.getCurrentFps();', 'int now = MinecraftClient.currentFps;')
+            .replace('super(w, new GameProfile(UUID.randomUUID(), "OBI"));', 'super(w, new GameProfile(UUID.randomUUID(), "OBI"), null);')
+            .replaceAll(/\.program\(/, '.shader(')
+    // mixins see Minecraft's own Matrix4f in the methods they change
+    if (nojoml && name.contains('/mixin/')) text = text
+            .replace('import org.joml.Matrix4f;', 'import net.minecraft.util.math.Matrix4f;')
+            .replace('Lorg/joml/Matrix4f;', 'Lnet/minecraft/util/math/Matrix4f;')
+            .replace('BufferRenderer;drawWithGlobalProgram(', 'BufferRenderer;drawWithShader(')
+    if (nojoml && name.endsWith('.java')) text = text
+            .replace('protected void appendNarrations(', 'public void appendNarrations(')
+            // widgets keep their place in public fields x and y
+            .replaceAll(/(class \w+ extends ClickableWidget \{\n)/, '\$1    public int getX() { return super.x; }\n\n    public int getY() { return super.y; }\n\n')
+            // no placeholder text in text fields yet
+            .replaceAll(/\n\s*f\.setPlaceholder\([^\n]*\);/, '')
+            .replace('c.getResourcePackDir().resolve(', 'c.getResourcePackDir().toPath().resolve(')
+            // one jar for 1.19 to 1.19.2: nothing that 1.19 does not have yet
+            .replace('{ DrawableHelper.enableScissor(x1, y1, x2, y2); }', '{ de.onyx.cosmetics.compat.J.scissor(x1, y1, x2, y2); }')
+            .replace('{ DrawableHelper.disableScissor(); }', '{ com.mojang.blaze3d.systems.RenderSystem.disableScissor(); }')
+            .replace('getSession().getUuidOrNull()', 'getSession().getProfile().getId()')
+    if (pre119 && name.endsWith('.java')) text = text
+            .replaceAll(/\b((?:net\.minecraft\.util\.)?Identifier)\.of\(/, 'new \$1(')
+            .replace('net.minecraft.text.Text.literal(', 'Text.literal(')
+            .replace('net.minecraft.text.Text.translatable(', 'Text.translatable(')
+            .replace('Text.literal(', 'new net.minecraft.text.LiteralText(')
+            .replace('Text.translatable(', 'new net.minecraft.text.TranslatableText(')
+            .replace('Text.empty()', 'new net.minecraft.text.LiteralText("")')
+            .replace('net.minecraft.util.math.random.Random', 'java.util.Random')
+            .replace('Random.create(42L)', 'new Random(42L)')
+            .replace('options.getMainArm().getValue()', 'options.mainArm')
+            .replace('options.getClampedViewDistance()', 'options.getViewDistance()')
+            .replaceAll(/(\w+)\.getResource\(([^;]*?)\)\.isPresent\(\)/, '\$1.containsResource(\$2)')
+            .replace('rm.getResourceOrThrow(file).getReader()', 'de.onyx.cosmetics.compat.Res.reader(rm, file)')
+            .replace('rm.findResources("items", id -> id.getPath().endsWith(".json")).forEach((file, res) -> {', 'de.onyx.cosmetics.compat.Res.find(rm, "items", id -> id.getPath().endsWith(".json")).forEach((file, res) -> {')
+            .replace('try (Reader r = res.getReader()) {', 'try (Reader r = de.onyx.cosmetics.compat.Res.reader(res)) {')
+            .replace('RenderLayer.getEntityTranslucentEmissive(', 'RenderLayer.getEntityTranslucent(')
+            .replace('.forEach(part -> part.resetTransform())', '.forEach(de.onyx.cosmetics.compat.Parts::reset)')
+            .replace('actor.getBodyYaw()', 'actor.bodyYaw')
+            .replace('super(w, new GameProfile(UUID.randomUUID(), "OBI"), null);', 'super(w, new GameProfile(UUID.randomUUID(), "OBI"));')
+            .replace('this::clearAndInit', '() -> this.init(this.client, this.width, this.height)')
+            .replace('mc.authenticationService.createProfileRepository()', 'new com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService(mc.getNetworkProxy()).createProfileRepository()')
+            .replace('net.minecraft.client.gui.screen.MessageScreen', 'net.minecraft.client.gui.screen.SaveLevelScreen')
+            .replace('next instanceof MessageScreen', 'next instanceof SaveLevelScreen')
+            .replace('mc.createIntegratedServerLoader().start(sc, c.getName());', 'mc.startIntegratedServer(c.getName());')
+            .replace('WorldShot.of(ws.getName(), ws.getIconPath())', 'WorldShot.of(ws.getName(), ws.getFile().toPath())')
+            .replace('@Mixin(MessageScreen.class)', '@Mixin(SaveLevelScreen.class)')
+            .replace('WorldRenderer;drawCuboidShapeOutline(', 'WorldRenderer;drawShapeOutline(')
+            .replace('c.options.getMaxFps().setValue(60)', 'c.options.maxFps = 60')
+            .replace('@Inject(method = "getClampedViewDistance"', '@Inject(method = "getViewDistance"')
+            .replace('import net.minecraft.server.integrated.IntegratedServerLoader;\n', '')
+            .replace('new IntegratedServerLoader(mc, storage).start(new net.minecraft.client.gui.screen.TitleScreen(), "world");', 'de.onyx.cosmetics.compat.Scene.start(mc, storage, "world");')
+            .replace('var pub = mc.getProfileKeys().getPublicKey().orElseThrow(() -> new IllegalStateException("no player certificate")).data();', 'var pub = de.onyx.cosmetics.compat.Certificates.fetch(mc);')
+            .replace('var signer = mc.getProfileKeys().getSigner();', 'var signer = pub;')
+            // 1.18.2 draws from the BufferBuilder itself
+            .replace('BufferRenderer;drawWithShader(Lnet/minecraft/client/render/BufferBuilder\$BuiltBuffer;)V', 'BufferRenderer;draw(Lnet/minecraft/client/render/BufferBuilder;)V')
+            .replace('(net.minecraft.client.render.BufferBuilder.BuiltBuffer buffer, Operation<Void> draw)', '(net.minecraft.client.render.BufferBuilder buffer, Operation<Void> draw)')
+            .replace('onyx\$overworld() != null) buffer.release();', 'onyx\$overworld() != null) buffer.popData();')
+            .replace('BufferBuilder.BuiltBuffer built = b.endNullable();\n            if (built == null) return null;\n', 'b.end();\n')
+            .replace('v.upload(built);', 'v.upload(b);')
+            .replace('if (buffer == null || buffer.isClosed()) return;', 'if (buffer == null) return; // closed buffers are set to null')
+            .replace('buffer.draw(RenderSystem.getModelViewMatrix(), RenderSystem.getProjectionMatrix(), program);', 'buffer.setShader(RenderSystem.getModelViewMatrix(), RenderSystem.getProjectionMatrix(), program);')
+            .replace('storage.loadSummaries(storage.getLevelList()).thenAcceptAsync(list -> {', 'java.util.concurrent.CompletableFuture.supplyAsync(() -> { try { return storage.getLevelList(); } catch (Exception e) { throw new RuntimeException(e); } }, net.minecraft.util.Util.getMainWorkerExecutor()).thenAcceptAsync(list -> {')
+    // 1.17.1: Java 16 (no sealed types, no switch patterns)
+    if (pre118 && name.endsWith('.java')) text = text
+            .replace('public sealed interface Pick permits Mesh, Model {}', 'public interface Pick {}')
+            // Gson 2.8.0: no static JsonParser methods, no keySet, deepCopy or JsonArray.isEmpty
+            .replaceAll(/(?:com\.google\.gson\.)?JsonParser\.parse(?:String|Reader)\(/, 'new com.google.gson.JsonParser().parse(')
+            .replace('o.getAsJsonObject("depends").keySet()', 'o.getAsJsonObject("depends").entrySet().stream().map(java.util.Map.Entry::getKey).toList()')
+            .replace('JsonObject o = raw.deepCopy();', 'JsonObject o = new com.google.gson.JsonParser().parse(raw.toString()).getAsJsonObject();')
+            .replace('if (v != null && !v.isEmpty()) {', 'if (v != null && v.size() > 0) {')
+            // older math names
+            .replace('.getPositionMatrix()', '.getModel()').replace('.getNormalMatrix()', '.getNormal()')
+            .replace('mv.multiplyPositionMatrix(', 'mv.method_34425(')
+            .replace('mc.getItemRenderer().getModel(stack, mc.world, null, 0)', 'mc.getItemRenderer().getHeldItemModel(stack, mc.world, null, 0)')
+            .replace('s.isVersionAvailable()', '!s.isUnavailable()')
+            .replace('mc.options.getViewDistance()', 'mc.options.viewDistance')
+    if (pre118 && ['MeshModel', 'Soft', 'SkyDome', 'CapeCloth', 'ObiFx', 'AccessoryFeature'].any { name.endsWith("/" + it + ".java") }) text = argbColor(text)
+    if (pre117 && name.endsWith('.java')) text = text
+            // OBI's programs through a texturing phase (compat.Programs.phase) instead of a shader phase
+            .replace('.shader(new RenderPhase.Shader(() -> Programs.get(p.name())))', '.texturing(de.onyx.cosmetics.compat.Programs.phase(p.name()))')
+            .replace('private static RenderLayer layer(String name, RenderPhase.Shader program, RenderPhase.Transparency blend) {', 'private static RenderLayer layer(String name, RenderPhase.Texturing program, RenderPhase.Transparency blend) {')
+            .replace('RenderLayer.MultiPhaseParameters.builder().shader(program)', 'RenderLayer.MultiPhaseParameters.builder().texturing(program).shadeModel(RenderPhase.SMOOTH_SHADE_MODEL)')
+            .replace('new RenderPhase.Shader(() -> Programs.get("obi_sky_pattern"))', 'de.onyx.cosmetics.compat.Programs.phase("obi_sky_pattern")')
+            .replace('RenderPhase.COLOR_SHADER', 'de.onyx.cosmetics.compat.Programs.phase("obi_color")')
+            .replace('@Inject(method = "loadShaders"', '@Inject(method = "reload"')
+            // draw modes are GL numbers
+            .replace('VertexFormat.DrawMode.QUADS', 'org.lwjgl.opengl.GL11.GL_QUADS').replace('VertexFormat.DrawMode.TRIANGLES', 'org.lwjgl.opengl.GL11.GL_TRIANGLES')
+            .replace('VertexFormat.DrawMode.DEBUG_LINES', 'org.lwjgl.opengl.GL11.GL_LINES').replace('VertexFormat.DrawMode.LINES', 'org.lwjgl.opengl.GL11.GL_LINES')
+            .replace('VertexFormat.DrawMode.TRIANGLE_STRIP', 'org.lwjgl.opengl.GL11.GL_TRIANGLE_STRIP').replace('VertexFormat.DrawMode.TRIANGLE_FAN', 'org.lwjgl.opengl.GL11.GL_TRIANGLE_FAN')
+            // SkyDome: a VertexBuffer draws with the GL matrix and the format's client arrays
+            .replace('''        net.minecraft.client.util.math.MatrixStack mv = RenderSystem.getModelViewStack();
+        mv.push();
+        mv.method_34425(entry.getModel());
+        RenderSystem.applyModelViewMatrix();
+        // 1.21.4: ModelViewMat and ColorModulator come from RenderSystem when the program draws
+        RenderSystem.setShaderColor(modulator.x(), modulator.y(), modulator.z(), modulator.w());
+        with.startDrawing();
+        Shader program = RenderSystem.getShader();
+        if (program != null) {
+            if (with == patternPipeline) {
+                GlUniform params = program.getUniform("ObiParams");
+                if (params != null) params.set(de.onyx.cosmetics.compat.J.mc(extra));
+            }
+            buffer.bind();
+            buffer.setShader(RenderSystem.getModelViewMatrix(), RenderSystem.getProjectionMatrix(), program);
+            VertexBuffer.unbind();
+        }
+        with.endDrawing();
+        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        mv.pop();
+        RenderSystem.applyModelViewMatrix();''', '''        // 1.16.5: OBI's programs read ColorModulator and ObiParams from compat.Prog
+        de.onyx.cosmetics.compat.Prog.modulator(modulator.x(), modulator.y(), modulator.z(), modulator.w());
+        if (with == patternPipeline) de.onyx.cosmetics.compat.Prog.params(de.onyx.cosmetics.compat.J.mc(extra));
+        with.startDrawing();
+        buffer.bind();
+        VertexFormats.POSITION_COLOR.startDrawing(0L);
+        buffer.draw(entry.getModel(), org.lwjgl.opengl.GL11.GL_TRIANGLES);
+        VertexBuffer.unbind();
+        VertexFormats.POSITION_COLOR.endDrawing();
+        with.endDrawing();
+        de.onyx.cosmetics.compat.Prog.modulator(1f, 1f, 1f, 1f);''')
+    if (pre117 && name.endsWith('.java')) {
+        text = text
+            .replace('.shader(de.onyx.cosmetics.compat.Programs.phase(', '.texturing(de.onyx.cosmetics.compat.Programs.phase(')
+            // Minecraft logs with log4j
+            .replace('import org.slf4j.Logger;', 'import org.apache.logging.log4j.Logger;').replace('import org.slf4j.LoggerFactory;', 'import org.apache.logging.log4j.LogManager;')
+            .replace('LoggerFactory.getLogger(', 'LogManager.getLogger(')
+            // the model-view matrix is the GL one
+            .replaceAll(/net\.minecraft\.client\.util\.math\.MatrixStack mv = RenderSystem\.getModelViewStack\(\);\s*mv\.push\(\);/, 'RenderSystem.pushMatrix();')
+            .replaceAll(/mv\.method_34425\(([^;]*)\);\s*RenderSystem\.applyModelViewMatrix\(\);/, 'RenderSystem.multMatrix(\$1);')
+            .replaceAll(/mv\.pop\(\);\s*RenderSystem\.applyModelViewMatrix\(\);/, 'RenderSystem.popMatrix();')
+            .replace('mv.loadIdentity();', 'RenderSystem.loadIdentity();')
+            .replace('mv.multiply(de.onyx.cosmetics.compat.J.conjugate(', 'RenderSystem.multMatrix(new net.minecraft.util.math.Matrix4f(de.onyx.cosmetics.compat.J.conjugate(')
+            .replace('mc.gameRenderer.getCamera().getRotation()));\n', 'mc.gameRenderer.getCamera().getRotation())));\n')
+            .replace('mv.scale(far, far, far);\n        RenderSystem.applyModelViewMatrix();', 'RenderSystem.scalef(far, far, far);')
+            .replace('mc.gameRenderer.getCamera().getSubmersionType() != CameraSubmersionType.NONE', '!mc.gameRenderer.getCamera().getSubmergedFluidState().isEmpty()')
+            .replace('import net.minecraft.client.render.CameraSubmersionType;\n', '')
+            // GUI textures and colours of the fixed-function pipeline
+            .replace('RenderSystem.setShaderTexture(0, id);', 'MinecraftClient.getInstance().getTextureManager().bindTexture(id);')
+            .replace('RenderSystem.setShaderColor(', 'RenderSystem.color4f(')
+            .replace('{ fillGradient(m, x1, y1, x2, y2, top, bottom, 0); }', '{ new Helper().fillGradient(m, x1, y1, x2, y2, top, bottom); }')
+            .replace('static void gradient(MatrixStack m,', 'static void gradient(MatrixStack m,')
+            // older names
+            .replace('mc.player.getInventory()', 'mc.player.inventory')
+            .replace('getHeldItemModel(stack, mc.world, null, 0)', 'getHeldItemModel(stack, mc.world, null)')
+            .replace('.getSimpleTranslatableName()', '.getTranslatableName()')
+            .replace('p.changeGameMode(MODES[m])', 'p.setGameMode(MODES[m])')
+            .replace('!s.isUnavailable()', 'true')
+            .replace('ScreenshotRecorder.takeScreenshot(mc.getFramebuffer())', 'ScreenshotRecorder.takeScreenshot(mc.getWindow().getFramebufferWidth(), mc.getWindow().getFramebufferHeight(), mc.getFramebuffer())')
+            .replace('ScreenshotRecorder.saveScreenshot(c.runDirectory, file, c.getFramebuffer(), m -> {})', 'ScreenshotRecorder.saveScreenshot(c.runDirectory, file, c.getWindow().getFramebufferWidth(), c.getWindow().getFramebufferHeight(), c.getFramebuffer(), m -> {})')
+            .replace('import net.minecraft.client.util.ScreenshotRecorder;', 'import net.minecraft.client.util.ScreenshotUtils;').replace('ScreenshotRecorder.', 'ScreenshotUtils.')
+            .replace('this.addDrawableChild(', 'this.addButton(')
+            .replace('net.minecraft.client.gui.screen.SplashOverlay', 'net.minecraft.client.gui.screen.SplashScreen').replaceAll(/\bSplashOverlay\b/, 'SplashScreen')
+            .replace('ms.loadIdentity();', 'ms.peek().getModel().loadIdentity();\n        ms.peek().getNormal().loadIdentity();')
+            .replace('DiffuseLighting.method_34742();', 'DiffuseLighting.enableGuiDepthLighting();')
+            .replace('.flatMap(net.minecraft.client.model.ModelPart::traverse)', '.flatMap(de.onyx.cosmetics.compat.Parts::traverse)')
+            .replace('new VertexBuffer()', 'new VertexBuffer(VertexFormats.POSITION_COLOR)')
+            .replace('import net.minecraft.client.render.Shader;\n', '')
+            // lines are coloured positions with a GL line width
+            .replace('RenderLayer.of("obi_lines_" + w, VertexFormats.LINES,', 'RenderLayer.of("obi_lines_" + w, VertexFormats.POSITION_COLOR,')
+            .replace('RenderLayer.MultiPhaseParameters.builder().shader(RenderPhase.LINES_SHADER)', 'RenderLayer.MultiPhaseParameters.builder()')
+            // player models are made, not loaded from model layers
+            .replace('new PlayerEntityModel(mc.getEntityModelLoader().getModelPart(EntityModelLayers.PLAYER), false)', 'new PlayerEntityModel(0f, false)')
+            .replace('new PlayerEntityModel(mc.getEntityModelLoader().getModelPart(new net.minecraft.client.render.entity.model.EntityModelLayer(new Identifier("minecraft", "player_slim"), "main")), true)', 'new PlayerEntityModel(0f, true)')
+            .replace('new PlayerEntityModel(models.getModelPart(EntityModelLayers.PLAYER), false)', 'new PlayerEntityModel(0f, false)')
+            .replace('new PlayerEntityModel(models.getModelPart(new EntityModelLayer(new Identifier("minecraft", "player_slim"), "main")), true)', 'new PlayerEntityModel(0f, true)')
+            .replace('var models = MinecraftClient.getInstance().getEntityModelLoader();\n', '')
+            .replace('import net.minecraft.client.render.entity.model.EntityModelLayers;\n', '').replace('import net.minecraft.client.render.entity.model.EntityModelLayer;\n', '')
+            // no narration builder yet
+            .replaceAll(/\n    @Override\n    public void appendNarrations\(NarrationMessageBuilder builder\) \{[^}]*\}\n/, '\n')
+            .replace('import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;\n', '')
+            // the renderer of a player gets the dispatcher
+            .replace('(EntityRendererFactory.Context ctx, boolean slim, CallbackInfo ci)', '(net.minecraft.client.render.entity.EntityRenderDispatcher dispatcher, boolean slim, CallbackInfo ci)')
+            .replace('import net.minecraft.client.render.entity.EntityRendererFactory;\n', '')
+            .replace('ConnectScreen.connect(parent, MinecraftClient.getInstance(), ServerAddress.parse(at),\n                new ServerInfo(Ui.tr("Welt von ", "World of ") + person(party.host().id()).name, at, false));', 'MinecraftClient.getInstance().openScreen(new ConnectScreen(parent, MinecraftClient.getInstance(),\n                new ServerInfo(Ui.tr("Welt von ", "World of ") + person(party.host().id()).name, at, false)));')
+        // entities: ids, angles and items of 1.16
+        if (['ObiStage', 'AccessoryFeature', 'CapeCloth', 'ObiPeers', 'Outfit', 'SelfView', 'PlayerEntityRenderState', 'ObiShop'].any { name.endsWith('/' + it + '.java') }) text = text
+            .replaceAll(/\b(mc\.player|actor|old|b|e)\.getId\(\)/, '\$1.getEntityId()')
+            .replaceAll(/\b(actor|b)\.setId\(/, '\$1.setEntityId(')
+            .replace('w.removeEntity(old.getEntityId(), Entity.RemovalReason.DISCARDED)', 'w.removeEntity(old.getEntityId())')
+            .replaceAll(/\b(p|actor)\.get(Yaw|Pitch)\(\)/, { m -> m[1] + '.' + m[2].toLowerCase() })
+            .replaceAll(/(?m)^(\s*)(?:(\w+(?:\.\w+)*)\.)?set(Yaw|Pitch)\(([^;]*)\);/, { m -> m[1] + (m[2] ?: 'this') + '.' + m[3].toLowerCase() + ' = ' + m[4] + ';' })
+            .replace('actor.getEyePos()', 'actor.getCameraPosVec(1f)')
+            .replace('setFlag(FALL_FLYING_FLAG_INDEX, ', 'setFlag(7, ')
+            .replace('OverlayTexture.DEFAULT_UV, mc.player.getEntityId());', 'OverlayTexture.DEFAULT_UV);')
+            .replaceAll(/([\w.]+)\.isOf\(([\w.]+)\)/, '(\$1.getItem() == \$2)')
+        if (['ObiHome', 'ObiPeers'].any { name.endsWith('/' + it + '.java') }) text = wrapCall(text, '.withColor(', 'net.minecraft.text.TextColor.fromRgb(')
+
+        // the test kit: /item replace came with 1.17
+        if (name.endsWith('/VersionTest.java')) text = text.replaceAll(/item replace entity @p ([\w.]+) with /, 'replaceitem entity @p \$1 ')
+            // no item components and no trims: the enchantment as NBT
+            .replaceAll(/minecraft:diamond_chestplate\[[^\]]*\]/, 'minecraft:diamond_chestplate{Enchantments:[{id:\\\\"minecraft:protection\\\\",lvl:4}]}')
+        // 1.16.2 to 1.16.5 in one jar: RenderSystem has scissor calls only from 1.16.4, authlib 1.6 wants a client token
+        text = text
+            .replace('public void disableScissor() { com.mojang.blaze3d.systems.RenderSystem.disableScissor(); }', 'public void disableScissor() { de.onyx.cosmetics.compat.J.noScissor(); }')
+            .replace('new com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService(mc.getNetworkProxy())', 'new com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService(mc.getNetworkProxy(), java.util.UUID.randomUUID().toString())')
+        // mixin targets of 1.16.5
+        if (name.endsWith('/CloudRendererMixin.java')) text = text
+            .replace('renderClouds(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/util/math/Matrix4f;FDDD)V', 'renderClouds(Lnet/minecraft/client/util/math/MatrixStack;FDDD)V')
+            .replace('(MatrixStack matrices, Matrix4f projection, float tickDelta,', '(MatrixStack matrices, float tickDelta,')
+        if (name.endsWith('/ClientWorldSkyMixin.java')) text = text
+            .replace('(Vec3d cameraPos, float tickDelta,', '(net.minecraft.util.math.BlockPos cameraPos, float tickDelta,')
+        if (name.endsWith('/PlayerEntityRendererMixin.java')) text = text
+            .replace('@Inject(method = "<init>"', '@Inject(method = "<init>(Lnet/minecraft/client/render/entity/EntityRenderDispatcher;Z)V"')
+        if (name.endsWith('/StageViewMixin.java')) text = text.replace(', "method_34808"}', '}')
+        if (name.endsWith('/LegacyItemRendererMixin.java')) text = text
+            .replace('Lnet/minecraft/world/World;III)V', 'Lnet/minecraft/world/World;II)V')
+            .replace('int light, int overlay, int seed, CallbackInfo ci', 'int light, int overlay, CallbackInfo ci')
+    }
+    if (pre1171 && name.endsWith('.java')) text = text
+            .replace('.setScreen(', '.openScreen(')
+            .replace('appendDefaultNarrations(builder)', 'method_37021(builder)')
+            .replaceAll(/\b(n|a|b|img)\.writeTo\(/, '\$1.writeFile(')
+            .replace('img.getColor(', 'img.getPixelColor(').replace('img.setColor(', 'img.setPixelColor(')
+            .replace('MathHelper.RADIANS_PER_DEGREE', '((float) Math.PI / 180f)')
+            .replace('LightmapTextureManager.MAX_LIGHT_COORDINATE', '15728880')
+            .replace('ScreenshotRecorder.takeScreenshot(mc.getFramebuffer())', 'ScreenshotRecorder.takeScreenshot(mc.getWindow().getFramebufferWidth(), mc.getWindow().getFramebufferHeight(), mc.getFramebuffer())')
+            .replace('stack.getNbt()', 'stack.getTag()').replace('.getOrCreateNbt()', '.getOrCreateTag()')
+            .replace('mc.getServer().getIconFile().orElse(null)', 'java.util.Optional.ofNullable(mc.getServer().getIconFile()).map(java.io.File::toPath).orElse(null)')
+            .replaceAll(/\bDimensionEffects\b/, 'SkyProperties')
+            .replace('@Inject(method = "getSkyColor"', '@Inject(method = "method_23777"').replace('@Inject(method = "setScreen"', '@Inject(method = "openScreen"')
+            .replace('ScreenshotRecorder.saveScreenshot(c.runDirectory, file, c.getFramebuffer(), m -> {})', 'ScreenshotRecorder.saveScreenshot(c.runDirectory, file, c.getWindow().getFramebufferWidth(), c.getWindow().getFramebufferHeight(), c.getFramebuffer(), m -> {})')
+    if ((yarn118 || pre118) && name.endsWith('.java')) text = text
+            .replace('public boolean shouldPause()', 'public boolean isPauseScreen()')
+            .replace('@Inject(method = "shouldPause"', '@Inject(method = "isPauseScreen"')
+    // 1.18 and 1.18.1: toasts without a time type, Screen.onClose instead of close
+    if (pre1182 && name.endsWith('.java')) text = text
+            .replace('SystemToast.Type.PERIODIC_NOTIFICATION', 'SystemToast.Type.TUTORIAL_HINT')
+            // no getEmptyGlyph yet: the OBI space goes in before the glyph cache
+            .replace('@Inject(method = "getEmptyGlyph"', '@Inject(method = "getGlyph"')
+            .replace('    @Override\n    public void close() {', '    @Override\n    public void onClose() { close(); }\n\n    public void close() {')
+            // renderSky without camera and thick fog
+            .replace('renderSky(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/util/math/Matrix4f;FLnet/minecraft/client/render/Camera;ZLjava/lang/Runnable;)V', 'renderSky(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/util/math/Matrix4f;FLjava/lang/Runnable;)V')
+            .replace('float tickDelta, Camera camera, boolean thickFog, Runnable fogCallback,', 'float tickDelta, Runnable fogCallback,')
+            .replace('o -> o.jumpKey', 'o -> o.keyJump').replace('o -> o.attackKey', 'o -> o.keyAttack')
+            .replace('DynamicRegistryManager registries = DynamicRegistryManager.createAndLoad();', 'DynamicRegistryManager.Impl registries = DynamicRegistryManager.create();')
+    // 1.16.5: renderSky gets only matrices and tick delta (after the 1.18 rule above)
+    if (pre117 && name.endsWith('/SkyRenderingMixin.java')) text = text
+            .replace('renderSky(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/util/math/Matrix4f;FLjava/lang/Runnable;)V', 'renderSky(Lnet/minecraft/client/util/math/MatrixStack;F)V')
+            .replace('(MatrixStack matrices, Matrix4f projection, float tickDelta, Runnable fogCallback,', '(MatrixStack matrices, float tickDelta,')
+            .replace('SkyDome.render(sky, matrices, w.getSkyAngle(tickDelta), alpha, w.method_23787(tickDelta) * alpha);', 'SkyDome.render(sky, matrices, w.getSkyAngle(tickDelta), alpha, w.method_23787(tickDelta) * alpha);\n        de.onyx.cosmetics.compat.J.skyBack();')
+            .replace('SkyDome.renderFront(sky, matrices, 1f - w.getRainGradient(tickDelta));', 'SkyDome.renderFront(sky, matrices, 1f - w.getRainGradient(tickDelta));\n        de.onyx.cosmetics.compat.J.skyFront();')
+    // 1.16.1: text is a StringVisitable (no OrderedText yet); text drawing and the sky angle have no yarn names here
+    if (pre1162 && name.endsWith('.java')) text = text
+            .replace('import net.minecraft.text.OrderedText;\n', '')
+            .replace('List<OrderedText> lines', 'List<net.minecraft.text.StringVisitable> lines')
+            .replace('public int drawText(TextRenderer tr, OrderedText text, int x, int y, int color, boolean shadow) {\n        return shadow ? tr.drawWithShadow(matrices, text, x, y, color) : tr.draw(matrices, text, x, y, color);',
+                     'public int drawText(TextRenderer tr, net.minecraft.text.StringVisitable text, int x, int y, int color, boolean shadow) {\n        return shadow ? tr.method_27517(matrices, text, (float) x, (float) y, color) : tr.method_27528(matrices, text, (float) x, (float) y, color);')
+            .replace('return shadow ? tr.drawWithShadow(matrices, text, (float) x, (float) y, color) : tr.draw(matrices, text, (float) x, (float) y, color);', 'return drawText(tr, (net.minecraft.text.StringVisitable) text, x, y, color, shadow);')
+            .replace('DrawableHelper.drawCenteredText(matrices, tr, text, x, y, color);', 'tr.method_27517(matrices, text, (float) (x - tr.getWidth(text) / 2), (float) y, color);')
+            .replace('w.getSkyAngle(tickDelta)', 'w.method_8400(tickDelta)')
+            // the test kit: perspective is an int, the world is made with the registry tracker of 1.16.1
+            .replace('import net.minecraft.client.option.Perspective;\n', '')
+            .replace('c.options.setPerspective(Perspective.FIRST_PERSON)', 'c.options.field_1850 = 0')
+            .replace('c.options.setPerspective(Perspective.THIRD_PERSON_BACK)', 'c.options.field_1850 = 1')
+            .replace('c.options.setPerspective(Perspective.THIRD_PERSON_FRONT)', 'c.options.field_1850 = 2')
+            .replace('import net.minecraft.util.registry.DynamicRegistryManager;\n', '')
+            .replace('DynamicRegistryManager.Impl registries = DynamicRegistryManager.create();', 'net.minecraft.class_5318.class_5319 registries = net.minecraft.class_5318.method_29117();')
+            .replace('flatType.createDefaultOptions(registries,', 'flatType.method_29077(registries,')
+            .replace('c.createWorld("obi-test", info, registries, flat);', 'c.method_29607("obi-test", info, registries, flat);')
+    // 1.15.2: screens without MatrixStack, texts without fonts and RGB colours (compat.FText), no codecs, older worlds
+    if (pre116 && name.endsWith('.java')) {
+        text = text
+            // screens and widgets draw with (mouseX, mouseY, delta); OBI's DrawContext gets a fresh MatrixStack
+            .replaceAll(/\(net\.minecraft\.client\.util\.math\.MatrixStack obi.m, int mouseX, int mouseY, float delta(, CallbackInfo ci)?\) \{/,
+                '(int mouseX, int mouseY, float delta\$1) {\n        net.minecraft.client.util.math.MatrixStack obi\\$m = new net.minecraft.client.util.math.MatrixStack();')
+            .replace('public void renderBackground(net.minecraft.client.util.math.MatrixStack g) {', 'public void renderBackground() {')
+            .replace('super.renderBackground(g);', 'super.renderBackground();')
+            .replace('renderBackground(g.getMatrices());', 'renderBackground();')
+            .replace('super.render(g.getMatrices(), mouseX, mouseY, delta);', 'super.render(mouseX, mouseY, delta);')
+            // widget labels are strings
+            .replace('.getMessage().getString()', '.getMessage()')
+            .replaceAll(/(super\([^;]*), new net\.minecraft\.text\.LiteralText\((label|hint|name|"")\)\);/, '\$1, \$2);')
+            // OBI texts: font and colour in compat.FText
+            .replace('import net.minecraft.text.MutableText;\n', '')
+            .replaceAll(/\bMutableText\b/, 'de.onyx.cosmetics.compat.FText')
+            .replaceAll(/new net\.minecraft\.text\.LiteralText\(([^;]*?)\)\.setStyle\(Style\.EMPTY\.withFont\((\w+)\)\)/, 'new de.onyx.cosmetics.compat.FText(\$1, \$2)')
+            .replace('font().getWidth(t)', 'de.onyx.cosmetics.compat.FText.width(font(), t)')
+            .replace('t.getStyle().getFont()', 'de.onyx.cosmetics.compat.FText.font(t)')
+            .replaceAll(/\.styled\(st0 -> st0\.withColor\(net\.minecraft\.text\.TextColor\.fromRgb\(([^;]+?)\)\)\)(?=\.append|\);|\)\);)/, '.withRgb(\$1)')
+            .replace('List<net.minecraft.text.StringVisitable> lines', 'List<de.onyx.cosmetics.compat.FText> lines')
+            .replace('lines.addAll(tr.wrapLines(tx, ', 'lines.addAll(de.onyx.cosmetics.compat.FText.wrap(tr, tx, ')
+            // the GUI fields of 1.15 screens
+            .replace('this.init(this.client, this.width, this.height)', 'this.init(this.minecraft, this.width, this.height)')
+            // the toasts are made, then added (compat.Toasts)
+            .replace('net.minecraft.client.toast.SystemToast.add(', 'de.onyx.cosmetics.compat.Toasts.add(').replace('SystemToast.add(', 'de.onyx.cosmetics.compat.Toasts.add(')
+            // the overworld, ground contact, worker threads
+            .replaceAll(/(\w+)\.getRegistryKey\(\) (==|!=) World\.OVERWORLD/, '\$1.dimension.getType() \$2 net.minecraft.world.dimension.DimensionType.OVERWORLD')
+            .replaceAll(/\.isOnGround\(\)/, '.onGround')
+            .replace('Util.getIoWorkerExecutor()', 'Util.getServerWorkerExecutor()')
+            // lines: the projection offset is the unnamed layering, there are no extra targets
+            .replace('.layering(RenderPhase.VIEW_OFFSET_Z_LAYERING)', '.layering(RenderPhase.field_21354)')
+            .replace('.target(RenderPhase.ITEM_TARGET).', '.')
+        if (name.endsWith('/ObiMenu.java')) text = text.replaceAll(/(?<![.\w])client\./, 'minecraft.').replace('(this, client.options)', '(this, minecraft.options)')
+        // world settings of the pause menu: the overworld's LevelProperties (compat.Saves)
+        if (name.endsWith('/ObiPause.java')) text = text
+            .replace('import de.onyx.cosmetics.mixin.LevelPropertiesAccessor;\n', '')
+            .replace('own().getSaveProperties().getLevelName()', 'de.onyx.cosmetics.compat.Saves.levelName(de.onyx.cosmetics.compat.Saves.props(own()))')
+            .replace('sv.getSaveProperties().getDifficulty()', 'de.onyx.cosmetics.compat.Saves.difficulty(de.onyx.cosmetics.compat.Saves.props(sv))')
+            .replace('sv.getSaveProperties().areCommandsAllowed()', 'de.onyx.cosmetics.compat.Saves.commandsAllowed(de.onyx.cosmetics.compat.Saves.props(sv))')
+            .replace('sv.getSaveProperties().isDifficultyLocked()', 'de.onyx.cosmetics.compat.Saves.difficultyLocked(de.onyx.cosmetics.compat.Saves.props(sv))')
+            .replace('sv.getSaveProperties().isHardcore()', 'de.onyx.cosmetics.compat.Saves.hardcore(de.onyx.cosmetics.compat.Saves.props(sv))')
+            .replace('''if (doCmd && sv.getSaveProperties() instanceof LevelPropertiesAccessor a) {
+                LevelInfo i = a.obi$info();
+                a.obi$info(new LevelInfo(i.getLevelName(), i.getGameMode(), i.isHardcore(), i.getDifficulty(), cmd, i.getGameRules(), i.getDataPackSettings()));''', '''if (doCmd) {
+                de.onyx.cosmetics.compat.Saves.commandsAllowed(de.onyx.cosmetics.compat.Saves.props(sv), cmd);''')
+        // worlds: no session lock, start by name with no new level info, the folder from the saves directory
+        text = text
+            .replace('!s.isLocked() && ', '')
+            .replace('mp.active = mc.isMultiplayerEnabled();', 'mp.active = true;')
+            .replace('mc.startIntegratedServer(c.getName());', 'mc.method_1559(c.getName(), c.getDisplayName(), null);')
+            .replace('mc.startIntegratedServer(world);', 'mc.method_1559(world, world, null);')
+            .replace('ws.getFile().toPath()', 'MinecraftClient.getInstance().getLevelStorage().getSavesDirectory().resolve(ws.getName())')
+            .replace('LevelStorage storage = LevelStorage.create(d);', 'LevelStorage storage = new LevelStorage(d, d.resolve("backups"), mc.getDataFixer());')
+            .replace('Util.getServerWorkerExecutor()', 'Util.getMainWorkerExecutor()')
+            .replaceAll(/(\w+)\.dimension\.getType\(\) (==|!=) net\.minecraft\.world\.dimension\.DimensionType\.OVERWORLD/, '\$1.method_8597().method_12460() \$2 net.minecraft.world.dimension.DimensionType.field_13072')
+            // resource packs are profiles, not names
+            .replace('if (packs.getNames().contains(id) && !packs.getEnabledNames().contains(id)) {\n            List<String> on = new ArrayList<>(packs.getEnabledNames());\n            on.add(id);',
+                     'if (packs.getProfile(id) != null && !packs.getEnabledProfiles().contains(packs.getProfile(id))) {\n            var on = new ArrayList<>(packs.getEnabledProfiles());\n            on.add(packs.getProfile(id));')
+            // item models: no codecs, first person by hand
+            .replace('import com.mojang.serialization.Codec;\n', '').replace('import com.mojang.serialization.MapCodec;\n', '').replace('import com.mojang.serialization.codecs.RecordCodecBuilder;\n', '')
+            .replace('boolean firstPerson = context.isFirstPerson();', 'boolean firstPerson = context == ModelTransformation.Mode.FIRST_PERSON_LEFT_HAND || context == ModelTransformation.Mode.FIRST_PERSON_RIGHT_HAND;')
+            // the OBI role in the tab list: a coloured word in Minecraft's own text (no RGB yet)
+            .replace('return new net.minecraft.text.LiteralText("").append(new net.minecraft.text.LiteralText("OBI " + title(r)).styled(x -> x.withColor(net.minecraft.text.TextColor.fromRgb(color(r))).withBold(true)));',
+                     'de.onyx.cosmetics.compat.FText t = new de.onyx.cosmetics.compat.FText("OBI " + title(r), null).withRgb(color(r));\n        t.getStyle().withColor(net.minecraft.util.Formatting.LIGHT_PURPLE).withBold(true);\n        return new de.onyx.cosmetics.compat.FText("", null).append(t);')
+        if (name.endsWith('/GlassButton.java')) text = text.replace('h = getHeight();', 'h = height;')
+        // one jar for 1.15 to 1.15.2: the calls that differ go through compat.Ver
+        text = text
+            .replaceAll(/(\S*getTextureManager\(\))\.registerTexture\(/, 'de.onyx.cosmetics.compat.Ver.register(\$1, ')
+            .replace('mc.updateWindowTitle();', 'de.onyx.cosmetics.compat.Ver.title(mc);')
+            .replace('mc.options.skipMultiplayerWarning ? new MultiplayerScreen(sc) : new MultiplayerWarningScreen(sc)', 'de.onyx.cosmetics.compat.Ver.multiplayer(mc, sc)')
+            .replace('import net.minecraft.client.gui.screen.multiplayer.MultiplayerWarningScreen;\n', '')
+        // a local variable named de hides the package de there
+        if (name.endsWith('/ObiSocial.java')) text = text.replace('de.onyx.cosmetics.compat.Toasts.add(', 'Toasts.add(').replaceFirst(/(?m)^package de\.onyx\.cosmetics;\n/, 'package de.onyx.cosmetics;\n\nimport de.onyx.cosmetics.compat.Toasts;\n')
+        // test kit: the world is made from a LevelInfo (seed, mode, structures, hardcore, flat type), the rules are set once it runs
+        if (name.endsWith('/LegacyTest.java')) text = text
+            .replace('import net.minecraft.resource.DataPackSettings;\n', '').replace('import net.minecraft.world.gen.GeneratorOptions;\n', '').replace('import net.minecraft.client.world.GeneratorType;\n', '')
+            .replaceAll(/(?s)GameRules rules = new GameRules\(\);.*?c\.method_29607\("obi-test", info, registries, flat\);\n            \}\);/,
+                '''LevelInfo info = new LevelInfo(1L, GameMode.SURVIVAL, false, false, net.minecraft.class_1942.field_9277).method_8578();
+                c.method_1559("obi-test", "OBI Test", info);
+            });''')
+            .replace('return new World(computeOnClient(MinecraftClient::getServer));', '''runOnClient(c -> {
+                MinecraftServer s = c.getServer();
+                GameRules rules = s.getGameRules();
+                rules.get(GameRules.DO_DAYLIGHT_CYCLE).set(false, s);
+                rules.get(GameRules.DO_WEATHER_CYCLE).set(false, s);
+                rules.get(GameRules.DO_MOB_SPAWNING).set(false, s);
+                rules.get(GameRules.SEND_COMMAND_FEEDBACK).set(false, s); // keeps the chat (and the pictures) clear of command echoes
+            });
+            return new World(computeOnClient(MinecraftClient::getServer));''')
+            .replace('b.getMessage() instanceof TranslatableText t && t.getKey().equals(key)', 'net.minecraft.client.resource.language.I18n.translate(key).equals(b.getMessage())')
+            // pictures are written on a worker thread: wait for each, or the game closes before the last one is on disk
+            .replace('c.getFramebuffer(), m -> {}));\n    }', 'c.getFramebuffer(), m -> saved.incrementAndGet()));\n        waitFor(c -> saved.get() >= shots, 20 * 30);\n    }\n    private final java.util.concurrent.atomic.AtomicInteger saved = new java.util.concurrent.atomic.AtomicInteger();')
+        if (name.endsWith('/VersionTest.java')) text = text
+            .replace('''var on = new java.util.ArrayList<>(packs.getEnabledNames());
+        if (!packs.getNames().contains(name) || on.contains(name)) return false;
+        on.add(name);''', '''var on = new java.util.ArrayList<>(packs.getEnabledProfiles());
+        if (packs.getProfile(name) == null || on.contains(packs.getProfile(name))) return false;
+        on.add(packs.getProfile(name));''')
+            .replace('"[OBI-TEST] pack " + packs.getNames()', '"[OBI-TEST] pack " + packs.getProfiles().stream().map(x -> x.getName()).toList()')
+    }
+    text
+}
+wanted.each { name, from ->
+    def to = new File(merged, name)
+    def text = name.endsWith('.java') ? rewrite(name, from.getText('UTF-8')) : null
+    if (text != null && text != from.getText('UTF-8')) {
+        if (!to.isFile() || to.getText('UTF-8') != text) { to.parentFile.mkdirs(); to.setText(text, 'UTF-8') }
+        return
+    }
+    if (to.isFile() && to.length() == from.length() && to.lastModified() == from.lastModified()) return
+    to.parentFile.mkdirs()
+    java.nio.file.Files.copy(from.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.COPY_ATTRIBUTES)
+}
+sourceSets.main { java.srcDirs = ["$merged/main/java"]; resources.srcDirs = ["$merged/main/resources"] }
+
+repositories { mavenCentral() }
+def game = project.findProperty('game') ?: mc
+def (yarn, api) = versions[mc][game]
+apply from: '../fabric-modules.gradle'
+configurations { prodMods }
+dependencies {
+    minecraft "com.mojang:minecraft:$game"
+    // a full yarn version (with '+') maps a neighbouring game with the names the sources use (intermediary is the same)
+    mappings yarn.contains('+') ? "net.fabricmc:yarn:$yarn:v2" : "net.fabricmc:yarn:$game+build.$yarn:v2"
+    modImplementation 'net.fabricmc:fabric-loader:0.18.4'
+    if (nojoml) { implementation 'org.joml:joml:1.10.5'; include 'org.joml:joml:1.10.5' }
+    def apiOf = { String g, String a -> a.contains('+') ? a : "$a+$g" }
+    // OBI's own assets need Fabric's resource loader: those modules travel inside the jar (../fabric-modules.gradle),
+    // taken from the Fabric API of the jar's own version
+    def baseApi = apiOf(mc, versions[mc][mc][1])
+    def nested = obiApiModules(baseApi, obiNestedIds)
+    nested.each { include it }
+    modCompileOnly("net.fabricmc.fabric-api:fabric-api:${apiOf(game, api)}") { exclude group: 'net.fabricmc', module: 'fabric-loader' } // old Fabric API pulls an old loader along
+    if (old3) {
+        // the own test driver (LegacyTest) runs the game like a player's: OBI with its nested modules and no Fabric API,
+        // plus the tick events the driver itself needs
+        (nested + obiApiModules(baseApi, ['fabric-lifecycle-events-v1'])).each { modLocalRuntime(it) { exclude group: 'net.fabricmc', module: 'fabric-loader' } }
+    } else if (project.hasProperty('nested')) {
+        // -Pnested: Fabric's client game test with only the nested modules, like a player without Fabric API
+        (nested + obiApiModules(baseApi, obiTestIds)).each { modLocalRuntime(it) { exclude group: 'net.fabricmc', module: 'fabric-loader' } }
+    } else {
+        modLocalRuntime("net.fabricmc.fabric-api:fabric-api:${apiOf(game, api)}") { exclude group: 'net.fabricmc', module: 'fabric-loader' } // old Fabric API pulls an old loader along
+    }
+    if (pre116) {
+        // the whole 1.15 Fabric API does not start with today's loader (an ambiguous accessor in fabric-object-builder)
+        nested.each { prodMods(it) { exclude group: 'net.fabricmc', module: 'fabric-loader' } }
+    } else {
+        prodMods("net.fabricmc.fabric-api:fabric-api:${apiOf(game, api)}") { exclude group: 'net.fabricmc', module: 'fabric-loader' } // old Fabric API pulls an old loader along
+    }
+}
+loom { accessWidenerPath = file("$merged/main/resources/obi.accesswidener") }
+// Fabric's client gametest API starts with 1.21.4. Older versions run the same VersionTest with an own driver
+// (src/1.21.3/gametest LegacyTest): gradlew runLegacyTest -Pmc=1.21.3
+fabricApi.configureTests { createSourceSet = true; modId = 'onyx-cosmetics-test'; enableGameTests = false; enableClientGameTests = !old3 }
+if (old3) loom.runs.register('legacyTest') {
+    client()
+    name = 'OBI legacy game test'
+    source sourceSets.gametest
+    vmArg '-Dobi.legacytest'
+    runDir = "build/$mc/run-legacytest"
+}
+sourceSets.gametest { java.srcDirs = ["$merged/gametest/java"]; resources.srcDirs = ["$merged/gametest/resources"] }
+java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = pre118 || pre117 ? 16 : nbt ? 17 : 21; options.compilerArgs += ['-Xmaxerrs', '2000'] }
+processResources { inputs.property 'version', project.version; filesMatching('fabric.mod.json') { expand 'version': project.version } }
+
+tasks.register('gametestJar', Jar) { from sourceSets.gametest.output; archiveClassifier = 'gametest-dev' }
+tasks.register('remapGametestJar', net.fabricmc.loom.task.RemapJarTask) {
+    inputFile = gametestJar.archiveFile
+    archiveClassifier = 'gametest'
+    classpath.from sourceSets.gametest.compileClasspath
+}
+tasks.register('prodClient', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+    mods.from remapGametestJar, configurations.prodMods, file("../../apps/launcher/src-tauri/resources/mods/obi-${mc}.jar")
+    if (project.hasProperty('extra')) mods.from fileTree(project.property('extra')) // other mods to try it with, e.g. Sodium
+    jvmArgs.add '-Dfabric.client.gametest'
+    runDir = file("build/$mc/prod-$game")
+}

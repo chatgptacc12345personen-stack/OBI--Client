@@ -1,0 +1,20 @@
+package de.onyx.cosmetics.mixin;
+
+import java.util.function.Supplier;
+import net.minecraft.client.font.GlyphAtlasTexture;
+import net.minecraft.client.font.TextRenderLayerSet;
+import net.minecraft.client.texture.AbstractTexture;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** The OBI fonts are drawn smoothly at any size; Minecraft's own font keeps its hard pixels. */
+@Mixin(GlyphAtlasTexture.class)
+public abstract class GlyphAtlasMixin extends AbstractTexture {
+    @Inject(method = "<init>", at = @At("TAIL"))
+    private void obi$smooth(Supplier<String> name, TextRenderLayerSet layers, boolean hasColor, CallbackInfo ci) {
+        String n = name.get();
+        if (n != null && n.contains("obi:")) this.setFilter(true, false);
+    }
+}
