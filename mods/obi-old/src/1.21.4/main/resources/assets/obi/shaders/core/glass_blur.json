@@ -1,0 +1,10 @@
+{
+    "vertex": "obi:core/glass_blur",
+    "fragment": "obi:core/glass_blur",
+    "samplers": [
+        {
+            "name": "InSampler"
+        }
+    ],
+    "uniforms": []
+}

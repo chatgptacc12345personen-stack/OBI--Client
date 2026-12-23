@@ -77,11 +77,11 @@ export function ToolPanel({ spec, onChange, t }: { spec: ToolSpec; onChange: (s:
     <div className="tool-panel" aria-label={t("Baukasten", "Builder")}>
       <Pick label={t("Lackierung", "Finish")} value={spec.finish} options={FINISHES} names={FINISH_LABEL} de={de} onPick={(v) => set("finish", v)} />
       <Pick label={t("Leuchten", "Glow")} value={spec.glow} options={GLOWS} names={GLOW_L} de={de} onPick={(v) => set("glow", v)} />
+      <details className="tool-more">
+        <summary>{t("Mehr: Farben, Form, Animation", "More: colors, shape, animation")}</summary>
+        <div className="tool-panel">
       <Pick label={t("Schlag-Animation", "Swing")} value={spec.swing} options={SWINGS.filter((o) => o !== "custom" || !!spec.swingKeys)} names={SWING_L} de={de} onPick={(v) => set("swing", v)} />
       <Pick label={t("Inspect-Animation", "Inspect")} value={spec.inspect} options={INSPECTS.filter((o) => o !== "custom" || !!spec.inspectKeys)} names={INSPECT_L} de={de} onPick={(v) => set("inspect", v)} />
-      <details className="tool-more">
-        <summary>{t("Mehr Einstellungen (Form, Farben, Details)", "More settings (shape, colors, details)")}</summary>
-        <div className="tool-panel">
       <Pick label={t("Glanz", "Shine")} value={spec.shine} options={SHINES} names={SHINE_L} de={de} onPick={(v) => set("shine", v)} />
       <Pick label={t("Animation", "Motion")} value={spec.idle} options={IDLES} names={IDLE_L} de={de} onPick={(v) => set("idle", v)} />
       <Pick label={t("Griff", "Handle")} value={spec.handle} options={HANDLES} names={HANDLE_L} de={de} onPick={(v) => set("handle", v)} />
@@ -115,7 +115,6 @@ export function TargetRow({ slot, targets, onChange, t }: { slot: Slot; targets:
   const all = items.every((i) => targets.includes(i));
   return (
     <div className="material-row target-row" role="group" aria-label={t("Gilt im Spiel für", "Used in game for")}>
-      <small>{t("Im Spiel für:", "In game for:")}</small>
       <button className={all ? "chosen" : ""} aria-pressed={all} onClick={() => onChange(all ? [items[items.length - 1]] : items.slice())}>{t("Alle", "All")}</button>
       {items.map((i) => {
         const on = targets.includes(i);

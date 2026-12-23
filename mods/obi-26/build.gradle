@@ -50,6 +50,8 @@ loom { accessWidenerPath = file("$merged/main/resources/obi.accesswidener") }
 // 26.4 skips CPU Vulkan devices (llvmpipe) unless asked: the game tests run on a software GPU
 loom.runs.configureEach { vmArg "-Drenderpearl.vulkan.allowcpudevice=true" }
 fabricApi.configureTests { createSourceSet = true; modId = 'onyx-cosmetics-test'; enableGameTests = false; enableClientGameTests = true }
+// ONYX_SIZE=1920x1080: the game test window opens with this size and keeps it (needed with Vulkan)
+if (System.getenv('ONYX_SIZE')) loom.runs.named('clientGameTest') { def wh = System.getenv('ONYX_SIZE').split('x'); programArgs '--width', wh[0], '--height', wh[1] }
 sourceSets.gametest { java.srcDirs = ["$merged/gametest/java"]; resources.srcDirs = ["$merged/gametest/resources"] }
 java { toolchain.languageVersion = JavaLanguageVersion.of(25) }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 25 }

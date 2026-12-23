@@ -1,9 +1,10 @@
 // The OBI Pass, without any network: tested by tests/pass.test.ts. A season lasts 30 days. Playing and a few tasks give
-// points, every 100 points are a level, and a level gives a few tokens. The game reports every five minutes of play;
-// only what can be true by the clock counts. All 30 levels give 270 tokens, about 2.70 euros.
+// points, every 100 points are a level, and a level gives a few credits. The game reports every five minutes of play;
+// only what can be true by the clock counts. All 30 levels give 150 credits (as the website says), enough
+// for most of the wardrobe's smaller things (scripts/shop-credits.mjs).
 const DAY = 86_400_000, START = Date.UTC(2026, 11, 11), LENGTH = 30 * DAY;
 const PER = 100, STEP = 5, CAP = 120;
-export const REWARDS = Array.from({ length: 30 }, (_, i) => (i === 29 ? 50 : i % 5 === 4 ? 20 : 5));
+export const REWARDS = Array.from({ length: 30 }, (_, i) => (i === 29 ? 28 : i % 5 === 4 ? 10 : 3));
 /** k: what counts, of: how much of it, xp: the points for it. d… starts anew every day, w… every week (Monday, UTC). */
 export const TASKS = [
   { k: "dplay", of: 30, xp: 20 },
@@ -15,7 +16,7 @@ export const TASKS = [
 const MAX = REWARDS.length * PER;
 
 export class Pass {
-  /** pay(id, tokens, ref, now): puts tokens on an account, once per ref. */
+  /** pay(id, tokens, ref, now): puts credits on an account, once per ref. */
   constructor(sql, pay) {
     this.sql = sql;
     this.pay = pay;

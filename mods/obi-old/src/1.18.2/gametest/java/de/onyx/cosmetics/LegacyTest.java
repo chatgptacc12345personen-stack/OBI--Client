@@ -135,11 +135,15 @@ public final class LegacyTest implements ClientModInitializer {
                 rules.get(GameRules.SEND_COMMAND_FEEDBACK).set(false, null); // keeps the chat (and the pictures) clear of command echoes
                 LevelInfo info = new LevelInfo("OBI Test", GameMode.SURVIVAL, false, Difficulty.NORMAL, true, rules, DataPackSettings.SAFE_MODE);
                 DynamicRegistryManager registries = DynamicRegistryManager.createAndLoad();
-                GeneratorType flatType;
+                // by the order of the constants, not by name: a finished game has other names (DEFAULT is the first, FLAT the second)
+                GeneratorType flatType = null;
                 try {
-                    var f = GeneratorType.class.getDeclaredField("FLAT");
-                    f.setAccessible(true);
-                    flatType = (GeneratorType) f.get(null);
+                    int n = 0;
+                    for (var f : GeneratorType.class.getDeclaredFields()) {
+                        if (f.getType() != GeneratorType.class || n++ != 1) continue;
+                        f.setAccessible(true);
+                        flatType = (GeneratorType) f.get(null);
+                    }
                 } catch (ReflectiveOperationException e) {
                     throw new AssertionError("no flat world type", e);
                 }

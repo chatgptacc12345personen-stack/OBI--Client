@@ -92,6 +92,19 @@ public final class Soft {
         return shape;
     }
 
+    private static Shader glass;
+
+    /** Do the shaders work?  */
+    static boolean works(boolean withGlass) {
+        if (withGlass && glass == null) glass = make("glass", true);
+        return Programs.get((withGlass ? glass : shape()).name()) != null;
+    }
+
+    /** A pane of LiquidGlass: rim and unit see glass.fsh, sw x sh = pixels of the screen. */
+    static void glass(DrawContext g, Identifier world, float x, float y, float w, float h, float radiusPx, int rim, int unit, int sw, int sh, int top, int bottom) {
+        add(g, glass, world, true, x, y, w, h, 1, radiusPx, rim, unit, 0, sw, sh, sw, sh, top, top, bottom, bottom);
+    }
+
     static int mix(int a, int b, float t) {
         t = Math.max(0f, Math.min(1f, t));
         int r = 0;

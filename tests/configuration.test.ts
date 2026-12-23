@@ -91,3 +91,10 @@ it("older configs get the Obsidian launcher style and reject unknown styles", ()
   c.settings.uiStyle = "hacked";
   expect(() => validate(c)).toThrow();
 });
+it("older configs get automatic mod updates and reject non-boolean values", () => {
+  const c = JSON.parse(JSON.stringify(defaults()));
+  delete c.settings.modUpdates;
+  expect(validate(c).settings.modUpdates).toBe(true);
+  c.settings.modUpdates = 1;
+  expect(() => validate(c)).toThrow();
+});

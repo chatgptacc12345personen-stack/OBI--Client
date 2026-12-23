@@ -22,4 +22,4 @@ Start: gültige Session ermitteln/erneuern → offizielle Dateien verifizieren/i
 
 Windows x64, Vanilla 1.21.11 und Fabric 0.20.1 mit Java 21: Installation tatsächlich geprüft, Gameplay noch nicht. Modernes Mojang-arguments-Format erforderlich; Legacy-Asset-Layouts werden ausdrücklich abgewiesen. Windows-Regeln berücksichtigen Windows/Architektur und NT 10.0 für Windows 10/11; buildnummernspezifische Regeln sind nicht vollständig zertifiziert. Keine ungetesteten Versionen als Enhanced-kompatibel deklarieren.
 
-Noch kein Ingame-Core/Gradle-Adapter, keine kostenpflichtigen Dienste und keine Telemetrie. Siehe PROGRESS.md und AUTHENTICATION.md für verbleibende Abnahmeblocker.
+Noch kein Ingame-Core/Gradle-Adapter, keine kostenpflichtigen Dienste und keine Telemetrie. Siehe ../PROJECT_STATUS.md und AUTHENTICATION.md für verbleibende Abnahmeblocker.

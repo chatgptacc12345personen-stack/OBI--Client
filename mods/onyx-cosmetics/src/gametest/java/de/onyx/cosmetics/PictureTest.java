@@ -30,7 +30,6 @@ public class PictureTest implements FabricClientGameTest {
             throw new RuntimeException(e);
         }
         ctx.runOnClient(c -> {
-            ItemDesigns.test = true;
             ItemDesigns.boot();
             ItemDesigns.choose(ItemDesigns.slot("axe"), new ItemDesigns.Design("neon", 0xff2fd6, 0x00e5ff, false));
         });

@@ -1,5 +1,5 @@
 plugins { id 'fabric-loom' version '1.14.10' }
-version = '1.0.7'
+version = '1.0.8'
 group = 'de.onyx.cosmetics'
 base { archivesName = 'obi-cosmetics' }
 repositories { mavenCentral() }

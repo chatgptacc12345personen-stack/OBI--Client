@@ -30,7 +30,7 @@ public final class Soft {
     private static VertexFormat format;
     private static Boolean usable;
 
-    private static RenderPipeline make(String name, boolean tex) {
+    static RenderPipeline make(String name, boolean tex) {
         if (format == null) {
             format = VertexFormat.builder(0).addAttribute("Position", GpuFormat.RGB32_FLOAT).addAttribute("Color", GpuFormat.RGBA8_UNORM)
                 .addAttribute("UV0", GpuFormat.RG32_FLOAT).addAttribute("UV1", GpuFormat.RG16_SINT).addAttribute("UV2", GpuFormat.RG16_SINT)
@@ -84,7 +84,7 @@ public final class Soft {
         return (float) Minecraft.getInstance().getWindow().getGuiScale();
     }
 
-    private static void add(GuiGraphicsExtractor g, GuiPipeline p, TextureSetup tex, float x, float y, float w, float h, int pad, float radiusPx, int blur, int ring, int extra,
+    static void add(GuiGraphicsExtractor g, GuiPipeline p, TextureSetup tex, float x, float y, float w, float h, int pad, float radiusPx, int blur, int ring, int extra,
                             float u0, float v0, float u1, float v1, int tl, int tr, int br, int bl) {
         float s = sf();
         int x0 = Math.round(x * s), y0 = Math.round(y * s), x1 = Math.round((x + w) * s), y1 = Math.round((y + h) * s);
@@ -96,6 +96,10 @@ public final class Soft {
         if (clip != null) r = clip.intersection(r);
         if (r == null) return;
         ((DrawContextAccessor) g).obi$state().addGuiElement(new Quad(p, tex, pose, x0, y0, x1, y1, pad, radiusPx, blur, ring, extra, u0, v0, u1, v1, tl, tr, br, bl, r, clip));
+    }
+
+    static GuiPipeline shape() {
+        return shape;
     }
 
     static int mix(int a, int b, float t) {

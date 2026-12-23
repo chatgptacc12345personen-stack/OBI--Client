@@ -1,10 +1,12 @@
 // OBI AI server as a Cloudflare Worker (free plan). Same API as services/ai-proxy/server.mjs:
-//   GET /health, POST /v1/design, POST /v1/plan, POST /v1/picture   (header X-OBI-Client, optional Bearer premium token)
+//   GET /health, POST /v1/design, POST /v1/plan, POST /v1/picture   (header X-OBI-Client, optional Bearer key;
+//   X-OBI-Account and X-OBI-Pay for credits, see billing.mjs)
 // The OpenAI key is a Worker secret (OBI_OPENAI_KEY) and never leaves Cloudflare. Limits per player and
 // per IP and the daily budget live in one SQLite-backed Durable Object ("Guard").
 import { DurableObject } from "cloudflare:workers";
-import { KINDS, PAINT_SHARE, checkPicture, pictureAnswer, pictureCostUsd, pictureRequest, PREMIUM, keyLimit, keyWindow, checkDesign, checkPlan, costUsd, designWithLookup, FREE, monthEnd, monthOf, periodEnd, periodOf, planOf, makePrompts, tokenList, maxBody, modelFor, planRequest, researchCostUsd, responseText, validClient } from "../../ai-proxy/core.mjs";
+import { CREDITS, KINDS, PAINT_SHARE, checkPicture, pictureAnswer, pictureCostUsd, pictureRequest, PREMIUM, keyLimit, keyWindow, checkDesign, checkPlan, costUsd, designWithLookup, FREE, monthEnd, monthOf, periodEnd, periodOf, planOf, makePrompts, tokenList, maxBody, modelFor, planRequest, researchCostUsd, responseText, validClient } from "../../ai-proxy/core.mjs";
 import { FILES } from "./prompts.mjs";
+import { Bill } from "./billing.mjs";
 
 const prompts = makePrompts((f) => FILES[f]);
 const HOUR = 3_600_000, DAY = 86_400_000;
@@ -46,26 +48,26 @@ export class Guard extends DurableObject {
     const w = keyWindow(tokenKey, lim, Date.now());
     return Math.max(0, lim.max - this.freeUsed(w.k, w.p));
   }
-  /** Checks all limits and counts the request when it may go through. plan: owner | premium | free. */
+  /** Checks all limits and counts the request when it may go through. plan: owner | premium (a key) | free | paid (with credits). */
   take(client, ip, plan, limits, tokenKey, lim) {
     const now = Date.now(), h = Math.floor(now / HOUR), d = Math.floor(now / DAY);
     if (this.spent(d) >= limits.dailyUsd) return "budget";
     if (plan === "owner") return "ok";
     const premium = plan === "premium";
     if (premium && this.monthLeft(tokenKey, lim) <= 0) return "month";
-    const m = premium ? 5 : 1;
+    const m = premium || plan === "paid" ? 5 : 1;
     const checks = [
       [`c:${client}`, h, limits.perHour * m], [`c:${client}`, -d, limits.perDay * m],
       [`i:${ip}`, h, limits.ipPerHour * m], [`i:${ip}`, -d, limits.ipPerDay * m],
     ];
     for (const [k, w, max] of checks) if (this.count(k, w) >= max) return "limit";
-    if (!premium) {
-      // free players: a few requests per period, then Premium
+    if (plan === "free") {
+      // a few requests per period, then credits
       const p = Math.floor(now / FREE.periodMs);
       if (this.freeLeft(client, ip) <= 0) return "free";
       for (const k of [`c:${client}`, `i:${ip}`]) this.sql.exec("INSERT INTO free (k, p, n) VALUES (?, ?, 1) ON CONFLICT (k, p) DO UPDATE SET n = n + 1", k, p).toArray();
       if (Math.random() < 0.02) this.sql.exec("DELETE FROM free WHERE p >= 0 AND p < ?", p - 1).toArray();
-    } else {
+    } else if (premium) {
       // month windows are stored as negative numbers so they never mix with the free periods
       const w = keyWindow(tokenKey, lim, now);
       this.sql.exec("INSERT INTO free (k, p, n) VALUES (?, ?, 1) ON CONFLICT (k, p) DO UPDATE SET n = n + 1", w.k, w.p).toArray();
@@ -73,6 +75,11 @@ export class Guard extends DurableObject {
     for (const [k, w] of checks) this.sql.exec("INSERT INTO hits (k, w, n) VALUES (?, ?, 1) ON CONFLICT (k, w) DO UPDATE SET n = n + 1", k, w).toArray();
     if (Math.random() < 0.02) this.sql.exec("DELETE FROM hits WHERE (w > 0 AND w < ?) OR (w < 0 AND w > ?)", h - 2, -(d - 1)).toArray();
     return "ok";
+  }
+  /** A free request did not count after all. */
+  giveBack(client, ip) {
+    const p = periodOf(Date.now());
+    for (const k of [`c:${client}`, `i:${ip}`]) this.sql.exec("UPDATE free SET n = n - 1 WHERE k = ? AND p = ? AND n > 0", k, p).toArray();
   }
   /** Extra monthly weight for a request that needed a web lookup. */
   addMonth(tokenKey, n, lim) {
@@ -92,7 +99,7 @@ export class Guard extends DurableObject {
   }
 }
 
-/** Is this a key from the website whose owner has Premium now? */
+/** Is this a key from the time of OBI Premium that has not run out? */
 async function bought(env, key) {
   try {
     const r = await env.SOCIAL.fetch("https://obi-social/shop/public/key", { method: "POST", body: JSON.stringify({ key }) });
@@ -113,6 +120,15 @@ function limitsOf(env) {
 }
 
 export default {
+  // a wish is finished (and paid or given back) even when the launcher does not wait for it
+  fetch(req, env, ctx) {
+    const done = api.fetch(req, env);
+    ctx.waitUntil(done.catch(() => {}));
+    return done;
+  },
+};
+
+const api = {
   async fetch(req, env) {
     const url = new URL(req.url);
     const model = env.OBI_AI_MODEL || "gpt-6-luna";
@@ -131,12 +147,13 @@ export default {
     const limEnd = () => keyWindow(tokenKey, lim, Date.now()).end;
     const ip = req.headers.get("CF-Connecting-IP") || "?";
     const client = req.headers.get("X-OBI-Client");
+    const bill = new Bill({ plan, headers: req.headers, shop: env.CREDITS, take: (p) => guard.take(client, ip, p, limits, tokenKey, lim), giveBack: () => guard.giveBack(client, ip) });
     if (req.method === "GET" && url.pathname === "/v1/quota") {
       if (!validClient(client)) return json(400, { error: "missing client id" });
       const now = Date.now();
       if (plan === "owner") return json(200, { plan, premium, keyRejected: false, left: null, limit: null, free: FREE.requests, resetsAt: null });
       if (premium) return json(200, { plan, premium, keyRejected: false, left: await guard.monthLeft(tokenKey, lim), limit: lim.max, free: FREE.requests, resetsAt: limEnd() });
-      return json(200, { plan, premium, keyRejected: !!auth, left: await guard.freeLeft(client, ip), limit: FREE.requests, free: FREE.requests, resetsAt: periodEnd(now) });
+      return json(200, { plan, premium, keyRejected: !!auth, left: await guard.freeLeft(client, ip), limit: FREE.requests, free: FREE.requests, resetsAt: periodEnd(now), credits: await bill.balance(), prices: CREDITS });
     }
     if (req.method !== "POST" || !["/v1/design", "/v1/plan", "/v1/picture"].includes(url.pathname)) return json(404, { error: "not found" });
     if (!env.OBI_OPENAI_KEY) return json(503, { error: "AI not configured" });
@@ -155,9 +172,10 @@ export default {
     const picture = url.pathname === "/v1/picture";
     const bad = design ? checkDesign(body) : picture ? checkPicture(body) : checkPlan(body);
     if (bad) return json(400, { error: bad });
-    if (picture && !premium) return json(402, { error: "pictures need premium", code: "picture-premium" });
     if (picture && (await guard.today()) >= limits.dailyUsd * PAINT_SHARE) return json(503, { error: "no more pictures today", code: "picture-budget" });
-    const verdict = await guard.take(client, ip, plan, limits, tokenKey, lim);
+    const verdict = await bill.start(picture);
+    if (verdict === "picture-premium" || verdict === "credits-off" || verdict === "credits-needed") return json(402, { error: "this costs credits", code: verdict });
+    if (verdict === "down") return json(502, { error: "AI not available right now" });
     if (verdict === "budget") return json(503, { error: "daily AI budget used up, try again tomorrow" });
     if (verdict === "limit") return json(429, { error: "AI limit reached, try again later" });
     if (verdict === "month") return json(429, { error: "premium AI requests used up", code: "month-used", resetsAt: limEnd() });
@@ -191,14 +209,15 @@ export default {
         const { path, call } = pictureRequest(body), j = await post(path, call);
         await guard.add(pictureCostUsd(j.usage));
         if (plan === "premium") await guard.addMonth(tokenKey, PREMIUM.pictureWeight - 1, lim);
+        await bill.partOf(body.part);
         return json(200, pictureAnswer(j));
       }
-      body.paint = premium && body.v === 2; // decided here, never by the launcher
+      body.paint = design && body.v === 2 && (await bill.allows(CREDITS.picture)); // decided here, never by the launcher
       if (!design) return json(200, (await chat(planRequest(prompts, model, body))).answer);
-      // web lookups cost ~3 ct each: Premium and owner only
-      const allowLookup = premium && env.OBI_AI_WEB !== "off" && (await guard.open(limits.dailyUsd));
-      // the right model for this area; the base model steps in when a strong one fails
-      const best = modelFor(body.kind, model, await guard.today(), limits.dailyUsd, env.OBI_AI_STRONG !== "off", !!body.image);
+      // web lookups cost ~3 ct each: never free
+      const allowLookup = env.OBI_AI_WEB !== "off" && (await bill.allows(CREDITS.web)) && (await guard.open(limits.dailyUsd));
+      // the right model for this area (free requests: the base model); the base model steps in when a strong one fails
+      const best = modelFor(body.kind, model, await guard.today(), limits.dailyUsd, env.OBI_AI_STRONG !== "off" && !bill.free, !!body.image);
       const build = (m) => designWithLookup(prompts, m, body, { chat, research, allowLookup, searchModel: model });
       const { answer } = await build(best).catch((e) => {
         if (best === model) throw e;
@@ -206,8 +225,10 @@ export default {
         return build(model);
       });
       if (answer.looked && plan === "premium") await guard.addMonth(tokenKey, PREMIUM.lookupWeight - 1, lim);
-      return json(200, answer);
+      if (answer.looked && !answer.redraw) await bill.looked(); // the picture that follows has its own price
+      return json(200, bill.ref ? { ...answer, part: bill.ref } : answer);
     } catch (e) {
+      await bill.failed().catch((x) => console.error("credits not given back:", x.message));
       if (e.blocked) return json(422, { error: "this picture is not possible", code: "picture-blocked" });
       console.error("AI error:", e.message);
       return json(502, { error: "AI not available right now" });

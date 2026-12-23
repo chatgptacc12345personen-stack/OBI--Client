@@ -1,6 +1,6 @@
 # Featurekatalog
 
-Status: Alle folgenden Systeme sind geplant, nicht Teil der bereits funktionierenden Oberfläche. Aktuelle Implementierung und Grenzen siehe PROGRESS.md.
+Status: Alle folgenden Systeme sind geplant, nicht Teil der bereits funktionierenden Oberfläche. Aktuelle Implementierung und Grenzen siehe ../PROJECT_STATUS.md.
 
 
 

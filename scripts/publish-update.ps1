@@ -9,6 +9,9 @@ if (-not $Version) { $Version = (Get-Content -Raw (Join-Path $root 'apps\launche
 $src = Join-Path $root "artifacts\update-$Version"
 $setup = "OBI-$Version-Setup.exe"
 if (-not (Test-Path (Join-Path $src $setup)) -or -not (Test-Path (Join-Path $src 'latest.json'))) { throw "No update package in $src - run scripts\build-windows.ps1 first." }
+# the website goes online at the end, from this same folder: an old one stops everything before anything is published
+node (Join-Path $root 'scripts\website-check.mjs')
+if ($LASTEXITCODE -ne 0) { throw 'This folder holds an old website. Publish from the merged branch.' }
 $repo = Join-Path $root 'target\obi-releases'
 $url = 'https://github.com/chatgptacc12345personen-stack/obi-releases.git'
 if (-not (Test-Path (Join-Path $repo '.git'))) {

@@ -36,7 +36,10 @@ public class OnyxCosmetics implements ClientModInitializer {
         // visuals first: the in-game switches belong to this launcher file
         Visuals.current = Visuals.load(visualsFile());
         SelfView.load();
-        SkyConfig.current = ObiMenu.off().contains("sky") ? null : SkyConfig.load(skyFile());
+        ItemScale.load();
+        Zoom.load();
+        ItemGuard.load();
+        SkyStore.start();
         LOG.info("OBI Cosmetics: sky {}, visuals {}", SkyConfig.current == null ? "vanilla" : "loaded", Visuals.current == null ? "vanilla" : "loaded");
     }
 }

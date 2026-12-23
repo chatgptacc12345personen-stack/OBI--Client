@@ -1,16 +1,15 @@
-import { calm, euro, lang, num, tr } from "./site.js";
+import { calm, lang, num, tr } from "./site.js";
 import { Stage } from "./stage.js";
 
 const $ = (q) => document.querySelector(q);
 const cat = await (await fetch(new URL("../data/catalog.json", import.meta.url))).json();
-// [slot, id, German, English, tier]: "f" free, "p400" with Premium, "t900" for tokens
+// The live service still excludes p items from individual purchases.
 const all = cat.items.map(([slot, id, de, en, tier]) => ({ key: `${slot}/${id}`, slot, id, name: tr(de, en), find: `${de} ${en}`.toLowerCase(), tier }));
 const by = new Map(all.map((x) => [x.key, x]));
 const worth = (k) => Number(by.get(k).tier.slice(1) || 0);
 const single = (x) => cat.sets[x.key].reduce((a, k) => a + worth(k), 0);
 const price = (x) => (x.slot === "SET" ? Math.min(single(x), cat.bundleMax, Math.max(cat.bundleMin, Math.ceil((single(x) * cat.bundle) / 1000) * 10)) : worth(x.key));
 const less = (x) => Math.floor(100 * (1 - price(x) / single(x)));
-const cents = (n) => Math.round((n * cat.packs[0].cents) / cat.packs[0].tokens);
 const slotName = (s) => { const x = cat.slots.find((y) => y[0] === s); return tr(x[1], x[2]); };
 const pic = (x) => `pics/${x.key.toLowerCase().replace("/", "-")}.webp`;
 
@@ -25,6 +24,8 @@ try {
   window.shopStage = stage;
 } catch {
   $(".look").classList.add("flat");
+  $(".look").classList.remove("late");
+  $(".own").hidden = true;
 }
 const back = (s) => s === "WINGS" || s === "CAPE" || s === "BACK";
 
@@ -55,7 +56,7 @@ function changed() {
     const x = by.get(k), li = document.createElement("li"), b = document.createElement("button");
     li.innerHTML = `<img src="${pic(x)}" alt="" width="58" height="46"><span></span><em></em>`;
     li.querySelector("span").textContent = x.name;
-    li.querySelector("em").textContent = x.tier === "f" ? tr("Gratis", "Free") : x.tier[0] === "p" ? "Premium" : num(worth(k));
+    li.querySelector("em").textContent = x.tier === "f" ? tr("Gratis", "Free") : x.tier.startsWith("p") ? tr("Vorschau", "Preview") : num(worth(k));
     b.type = "button";
     b.textContent = "×";
     b.setAttribute("aria-label", tr(`${x.name} ausziehen`, `Take off ${x.name}`));
@@ -63,13 +64,14 @@ function changed() {
     li.append(b);
     return li;
   }));
+  const preview = !set && keys.some(k => by.get(k).tier.startsWith("p"));
   const tokens = set ? price(by.get(set)) : keys.filter((k) => by.get(k).tier[0] === "t").reduce((a, k) => a + worth(k), 0);
-  const premium = !set && keys.some((k) => by.get(k).tier[0] === "p");
   $("#title").textContent = set ? by.get(set).name : keys.length ? tr("Dein Look", "Your look") : tr("Zieh etwas an", "Put something on");
   $("#sum").textContent = !keys.length ? tr("Tippe links auf etwas, das dir gefällt.", "Pick anything you like.")
-    : [tokens ? `${num(tokens)} Tokens, ${tr("etwa", "about")} ${euro(cents(tokens))}` : "", premium ? `${tokens ? tr("und", "and") + " " : ""}OBI Premium` : ""].filter(Boolean).join(" ") || tr("Kostet nichts", "Costs nothing");
-  $("#buy").hidden = !tokens && !premium;
-  $("#buy").href = "kauf.html?was=" + (tokens ? (cat.packs.find((p) => p.tokens >= tokens) ?? cat.packs.at(-1)).id : "premium");
+    : preview ? tr("Enthält Artikel, die nicht einzeln erhältlich sind.", "Includes items unavailable separately.")
+    : tokens ? num(tokens) + " Credits" : tr("Kostenlos", "Free");
+  $("#buy").hidden = preview || !tokens;
+  $("#buy").href = "credits.html#pakete";
   $("#clear").disabled = $("#share").disabled = !keys.length;
   $("#note").textContent = set && less(by.get(set)) > 0 ? tr(`Als ganzes Outfit ${less(by.get(set))} % billiger.`, `${less(by.get(set))} % off as a whole outfit.`) : "";
   remember();
@@ -77,7 +79,7 @@ function changed() {
 
 function remember() {
   const l = set ? set : [...look.values()].join(",");
-  history.replaceState(null, "", l ? "#look=" + l.toLowerCase() : view.slot ? "#" + view.slot.toLowerCase() : location.pathname);
+  history.replaceState(null, "", l ? "#look=" + l.toLowerCase() : view.slot ? "#" + view.slot.toLowerCase() : location.pathname + location.search);
 }
 
 // ---------------------------------------------------------------- the shelf
@@ -94,8 +96,8 @@ function card(x) {
   b.querySelector("strong").textContent = x.name;
   const s = b.querySelector("span");
   const t = x.slot === "SET" ? "t" : x.tier[0];
-  s.className = t === "f" ? "free" : t === "p" ? "premium" : "";
-  s.textContent = t === "f" ? tr("Gratis", "Free") : t === "p" ? "Premium" : euro(cents(price(x)));
+  s.className = t === "f" ? "free" : "";
+  s.textContent = t === "f" ? tr("Gratis", "Free") : t === "p" ? tr("Vorschau", "Preview") : num(price(x)) + " Credits";
   b.addEventListener("click", () => {
     const on = !(x.key === set || look.get(x.slot) === x.key);
     toggle(x);
@@ -170,7 +172,7 @@ addEventListener("keydown", (e) => e.key === "Escape" && sheet.classList.contain
 
 // ---------------------------------------------------------------- start
 
-const hash = decodeURIComponent(location.hash.slice(1)), want = /^look=(.+)$/.exec(hash);
+const hash = location.hash.slice(1), want = /^look=(.+)$/.exec(hash);
 const real = (k) => all.find((x) => x.key.toLowerCase() === k);
 const first = cat.slots.find(([s]) => s.toLowerCase() === hash);
 if (first) view.slot = first[0];

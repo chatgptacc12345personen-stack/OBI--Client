@@ -5,8 +5,7 @@ const say = (title, text) => { $("#title").textContent = title; $("#text").textC
 function show(r) {
   say(demo ? tr("So sieht das nach dem Kauf aus.", "This is how it looks after buying.") : tr("Danke! Das ist dein Schlüssel.", "Thank you! This is your key."), demo ? tr("Das ist nur ein Beispiel. Dieser Schlüssel funktioniert nicht.", "This is only an example. This key does not work.") : tr("Schreib ihn dir auf oder mach ein Foto. Gib ihn niemandem, er gilt nur einmal.", "Write it down or take a picture. Give it to nobody, it works only once."));
   $("#key").textContent = r.code;
-  $("#got").textContent = r.days ? tr(`OBI Premium für ${r.days} Tage`, `OBI Premium for ${r.days} days`) : num(r.tokens) + " Tokens";
-  $("#only-premium").hidden = !r.days;
+  $("#got").textContent = r.days ? tr("Früherer Kauf", "Previous purchase") : num(r.tokens) + " Credits";
   $("#done").hidden = false;
   if (!calm) $(".keycard").animate([{ transform: "perspective(900px) rotateX(-70deg) translateY(60px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 900, easing: "cubic-bezier(.2,1.2,.3,1)" });
 }
@@ -22,6 +21,6 @@ async function finish() {
   $("#again").hidden = r.error === "not_found";
 }
 $("#again").addEventListener("click", finish);
-if (demo) show({ code: "OBI-XXXX-XXXX-XXXX-XXXX", days: 30, tokens: 0 });
+if (demo) show({ code: "OBI-XXXX-XXXX-XXXX-XXXX", days: 0, tokens: 500 });
 else if ((q.has("token") || q.has("session")) && q.has("k")) finish();
 else say(tr("Hier ist nichts.", "There is nothing here."), tr("Auf dieser Seite landest du nach einem Kauf.", "You get to this page after buying something."));

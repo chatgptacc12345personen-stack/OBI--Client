@@ -63,14 +63,18 @@ public class AccessoryFeature extends FeatureRenderer<AbstractClientPlayerEntity
         if (mc.player == null || state.id != mc.player.getId() || state.invisible) return;
         PlayerEntityModel<AbstractClientPlayerEntity> model = getContextModel();
         long now = Util.getMeasuringTimeMs();
+        boolean pack = ShaderSky.packInUse();
 
         if (f.wings && !Outfit.has(Wear.Slot.WINGS)) {
             // slow idle movement, a bit more while walking; the wings follow the body when sneaking
             float flap = 5f * (float) Math.sin(now / 650.0) + 12f * Math.min(1f, limbDistance);
             matrices.push();
             model.body.rotate(matrices);
-            de.onyx.cosmetics.Lines.draw(queue, matrices, RenderLayer.getDebugQuads(), (entry, vc) ->
-                    AccessoryMesh.wings((x, y, z, c) -> vc.vertex(entry, x, y, z).color(c), f.wingStyle, f.wingColorA, f.wingColorB, f.wingSize, flap));
+            de.onyx.cosmetics.Lines.draw(queue, matrices, pack ? Outfit.packLayer() : RenderLayer.getDebugQuads(), (entry, vc) ->
+                    AccessoryMesh.wings((x, y, z, c) -> {
+                        if (pack) Outfit.packCorner(entry, vc, x, y, z, c);
+                        else vc.vertex(entry, x, y, z).color(c);
+                    }, f.wingStyle, f.wingColorA, f.wingColorB, f.wingSize, flap));
             matrices.pop();
         }
         if (f.back && !Outfit.has(Wear.Slot.BACK)) {
@@ -91,8 +95,11 @@ public class AccessoryFeature extends FeatureRenderer<AbstractClientPlayerEntity
             float bob = 0.015f * (float) Math.sin(now / 500.0);
             matrices.push();
             model.head.rotate(matrices);
-            de.onyx.cosmetics.Lines.draw(queue, matrices, RenderLayer.getDebugQuads(), (entry, vc) ->
-                    AccessoryMesh.crown((x, y, z, c) -> vc.vertex(entry, x, y, z).color(c), f.crownStyle, f.crownColor, f.crownGem, bob));
+            de.onyx.cosmetics.Lines.draw(queue, matrices, pack ? Outfit.packLayer() : RenderLayer.getDebugQuads(), (entry, vc) ->
+                    AccessoryMesh.crown((x, y, z, c) -> {
+                        if (pack) Outfit.packCorner(entry, vc, x, y, z, c);
+                        else vc.vertex(entry, x, y, z).color(c);
+                    }, f.crownStyle, f.crownColor, f.crownGem, bob));
             matrices.pop();
         }
     }

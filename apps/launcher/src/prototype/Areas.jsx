@@ -1,39 +1,30 @@
-import React, { useState } from "react";
+import React, { useRef } from "react";
 import Studio from "./Studio.jsx";
 import ModLibrary from "./ModLibrary.jsx";
 import Community from "./Community.jsx";
+import Appearance from "./Appearance";
 import { Profiles, SettingsPanel } from "./NativeAreas";
-import ScenePresets from "./ScenePresets.jsx";
-import { ColorDesigns, UiStyles } from "./ThemePicker";
-const ItemDesigns = React.lazy(() => import("../studio/ItemDesigns"));
-const SkinEditor = React.lazy(() => import("../studio/SkinEditor"));
-export default function Areas({ bridge, theme, onTheme, page, t }) {
-  const [category, setCategory] = useState("Presets");
+export default function Areas({ bridge, theme, onTheme, page, t, editId, onEditDone, onTour }) {
+  // the studio (3D previews) only loads once you open it, then it stays so your drafts survive
+  const studio = useRef(false);
+  if (page === "AI Studio") studio.current = true;
   const subtitles = {
-    Profile: t("Dein Spiel. Deine Zusammenstellung.", "Your game. Your setup."),
+    Profile: t("Jedes Profil hat eine eigene Version, eigene Mods und Welten.", "Every profile has its own version, mods and worlds."),
     Mods: t(
       "Mods, Ressourcenpakete, Shader und Modpacks von Modrinth, passend zu deinem Profil.",
       "Mods, resource packs, shaders and modpacks from Modrinth, matched to your profile.",
-    ),
-    Designs: t(
-      "Gib deiner Welt deinen eigenen Stil.",
-      "Give your world your own style.",
-    ),
-    Items: t(
-      "Gib Kristallen, Totems, Blöcken und Waffen deinen eigenen Look.",
-      "Give crystals, totems, blocks and weapons your own look.",
-    ),
-    "AI Studio": t(
-      "Von deiner Idee zum nächsten Entwurf.",
-      "From your idea to your next design.",
     ),
     Community: t(
       "Deine Freunde und der Chat mit anderen OBI-Spielern.",
       "Your friends and the chat with other OBI players.",
     ),
+    Designs: t(
+      "Welt, Stil und Farbe: so sieht dein OBI aus.",
+      "World, style and color: how your OBI looks.",
+    ),
     Einstellungen: t(
-      "So fühlt sich OBI für dich richtig an.",
-      "Make OBI feel right for you.",
+      "Wie OBI sich verhält.",
+      "How OBI behaves.",
     ),
   };
   return (
@@ -46,70 +37,23 @@ export default function Areas({ bridge, theme, onTheme, page, t }) {
               ? t("Profile", "Profiles")
               : page}
         </h1>
-        <p>{subtitles[page]}</p>
-
+        {subtitles[page] && <p>{subtitles[page]}</p>}
       </header>
       {page === "Profile" && (
-        <Profiles b={bridge} t={t}/>
+        <Profiles b={bridge} t={t} editId={editId} onEditDone={onEditDone} />
       )}
       <div hidden={page !== "Mods"}>
         <ModLibrary b={bridge} t={t} />
       </div>
-      {page === "Designs" && (
-        <>
-          <div className="tabs" role="tablist" aria-label="Designs">
-            {["Presets", "Oberfläche", "Farben", "Skins"].map((c) => (
-              <button
-                role="tab"
-                aria-selected={category === c}
-                className={category === c ? "chosen" : ""}
-                key={c}
-                onClick={() => setCategory(c)}
-              >
-                {c === "Farben" ? t("Farben", "Colors") : c === "Oberfläche" ? t("Oberfläche", "Interface") : c}
-              </button>
-            ))}
-          </div>
-          {category === "Farben" ? (
-            <ColorDesigns b={bridge} t={t} />
-          ) : category === "Oberfläche" ? (
-            <UiStyles b={bridge} t={t} />
-          ) : category === "Skins" ? (
-            <React.Suspense fallback={<p className="area-note">{t("Editor lädt …", "Loading editor …")}</p>}>
-              <SkinEditor t={t} aiEnabled={bridge?.config?.settings?.aiEnabled !== false} />
-            </React.Suspense>
-          ) : (
-            <ScenePresets theme={theme} onTheme={onTheme} t={t} />
-          )}
-          <p className="area-note">
-            {category === "Oberfläche"
-              ? t(
-                  "Der Stil gilt für den Launcher und für Minecraft: Startbildschirm, Escape-Menü und OBI-Menü sehen beim nächsten Spielstart genauso aus. Farbe und Welt bleiben, wie du sie gewählt hast.",
-                  "The style applies to the launcher and to Minecraft: the start screen, escape menu and OBI menu look the same from the next game start. Your color and world stay as you chose them.",
-                )
-              : category === "Skins"
-                ? t(
-                    "Dein Skin gilt nur in deinem OBI-Spiel. Andere sehen ihn erst, wenn du die PNG offiziell auf minecraft.net hochlädst.",
-                    "Your skin only applies in your OBI game. Others see it only after you upload the PNG officially on minecraft.net.",
-                  )
-                : t(
-                    "Client-Presets: Obsidian als Basis, mit abgestimmten Akzenten und Farbverläufen.",
-                    "Client presets: an obsidian base with coordinated accents and gradients.",
-                  )}
-          </p>
-        </>
+      {studio.current && (
+        <div hidden={page !== "AI Studio"}>
+          <Studio t={t} profile={bridge?.profile} aiEnabled={bridge?.config?.settings?.aiEnabled !== false} />
+        </div>
       )}
-      {page === "Items" && (
-        <React.Suspense fallback={<p className="area-note">{t("Items laden …", "Loading items …")}</p>}>
-          <ItemDesigns t={t} profileId={bridge?.profile?.id} aiEnabled={bridge?.config?.settings?.aiEnabled !== false} />
-        </React.Suspense>
-      )}
-      <div hidden={page !== "AI Studio"}>
-        <Studio t={t} profile={bridge?.profile} aiEnabled={bridge?.config?.settings?.aiEnabled !== false} />
-      </div>
       {page === "Community" && <Community b={bridge} t={t} />}
+      {page === "Designs" && <Appearance b={bridge} t={t} theme={theme} onTheme={onTheme} />}
       {page === "Einstellungen" && (
-        <SettingsPanel b={bridge} t={t}/>
+        <SettingsPanel b={bridge} t={t} onTour={onTour} />
       )}
     </section>
   );

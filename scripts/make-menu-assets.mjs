@@ -7,7 +7,14 @@ import { chromium } from "@playwright/test";
 
 const res = path.join(process.cwd(), "mods/onyx-cosmetics/src/main/resources/assets/obi");
 const S = 'fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
+// a cog wheel with eight teeth
+const gear = Array.from({ length: 8 }, (_, i) => [[-0.29, 7], [-0.19, 10], [0.19, 10], [0.29, 7]].map(([d, r]) => {
+  const t = i * Math.PI / 4 + d;
+  return `${(12 + r * Math.sin(t)).toFixed(2)} ${(12 - r * Math.cos(t)).toFixed(2)}`;
+}).join("L")).join("L");
 const icons = {
+  gear: `<path fill="#fff" fill-rule="evenodd" stroke="#fff" stroke-width="1" stroke-linejoin="round" d="M${gear}zM12 8.300a3.700 3.700 0 1 0 0 7.400 3.700 3.700 0 0 0 0-7.400z"/>`,
+  az: `<path ${S} stroke-width="2" d="M3 10.500 6.500 2.500 10 10.500M4.200 8h4.600M3.500 14h6L3.500 21.500h6M17.500 3.500v17M13.500 16.500l4 4 4-4"/>`,
   play: `<path ${S} d="M7 5l12 7-12 7z"/>`,
   triangle: `<path d="M9 6.2 L17.4 11.2 a1 1 0 0 1 0 1.7 L9 17.9 Z" fill="#fff" stroke="#fff" stroke-width="4.5" stroke-linejoin="round"/>`,
   loadout: `<path ${S} d="M5 19 19 5M14 5h5v5M5 14l5 5"/>`,
@@ -53,6 +60,7 @@ const icons = {
   search: `<g ${S} stroke-width="2"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 21 21"/></g>`,
   sort: `<path ${S} d="M7 4v16M3.500 16.500 7 20l3.500-3.500M17 20V4M13.500 7.500 17 4l3.500 3.500"/>`,
   left: `<path ${S} d="M19 12H5M11 6l-6 6 6 6"/>`,
+  reset: `<path ${S} stroke-width="2" d="M4.500 12a7.500 7.500 0 1 0 2.600-5.700M4 3.500v4.200h4.200"/>`,
   close: `<path ${S} d="M6 6l12 12M18 6 6 18"/>`,
 };
 const b = await chromium.launch();

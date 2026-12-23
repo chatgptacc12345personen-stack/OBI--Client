@@ -164,6 +164,12 @@ final class ProfileMods {
         return n;
     }
 
+    /** Everything stays as it was when the game started. */
+    static void discard() {
+        next.clear();
+        save();
+    }
+
     /** Mods that are on and need this one. */
     static List<Mod> users(Mod m) {
         List<Mod> out = new ArrayList<>();

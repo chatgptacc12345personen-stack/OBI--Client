@@ -1,6 +1,7 @@
 // What every page needs: the language and the menu on small screens.
 const saved = () => { try { return localStorage.getItem("obi-lang"); } catch { return null; } };
-export const lang = (saved() ?? (navigator.language || "de")).startsWith("de") ? "de" : "en";
+const queryLang = new URLSearchParams(location.search).get("lang");
+export const lang = /^(de|en)$/.test(queryLang) ? queryLang : (saved() ?? (navigator.language || "de")).startsWith("de") ? "de" : "en";
 export const tr = (de, en) => (lang === "de" ? de : en);
 export const euro = (cents) => new Intl.NumberFormat(lang === "de" ? "de-DE" : "en-IE", { style: "currency", currency: "EUR" }).format(cents / 100);
 export const num = (n) => new Intl.NumberFormat(lang === "de" ? "de-DE" : "en-IE").format(n);
@@ -17,9 +18,24 @@ for (const b of document.querySelectorAll(".lang")) {
   b.textContent = lang === "de" ? "EN" : "DE";
   b.setAttribute("aria-label", lang === "de" ? "Switch to English" : "Auf Deutsch umstellen");
   b.addEventListener("click", () => {
-    try { localStorage.setItem("obi-lang", lang === "de" ? "en" : "de"); } catch { /* then it stays as the browser says */ }
-    location.reload();
+    const next = lang === "de" ? "en" : "de";
+    const url = new URL(location.href);
+    try {
+      localStorage.setItem("obi-lang", next);
+      url.searchParams.delete("lang");
+    } catch { url.searchParams.set("lang", next); }
+    if (url.href === location.href) location.reload();
+    else location.assign(url);
+
   });
+}
+if (lang === queryLang) {
+  for (const link of document.querySelectorAll("a[href]")) {
+    if (link.origin !== location.origin || link.getAttribute("href").startsWith("#")) continue;
+    const url = new URL(link.href);
+    url.searchParams.set("lang", lang);
+    link.href = url.href;
+  }
 }
 const nav = document.querySelector(".nav"), menu = document.querySelector(".menu-button");
 menu?.addEventListener("click", () => menu.setAttribute("aria-expanded", String(nav.classList.toggle("open"))));
@@ -30,7 +46,7 @@ export const API = (() => { try { return sessionStorage.getItem("obi-api"); } ca
 /** null when the server says no or does not answer; {error} tells why. */
 export async function ask(path, body) {
   try {
-    const r = await fetch(API + path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : undefined);
+    const r = await fetch(API + path, { signal: AbortSignal.timeout(8000), ...body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {} });
     return await r.json();
   } catch {
     return { error: "offline" };
@@ -103,6 +119,17 @@ export function reviewCard(r) {
 }
 
 // one more download today (the server only keeps the number per day); the download itself never waits for it
-document.querySelector("[data-download]")?.addEventListener("click", () => {
+for (const link of document.querySelectorAll("[data-download]")) link.addEventListener("click", () => {
   try { navigator.sendBeacon(API.replace("/shop/public/", "/api/get")); } catch { /* not counted */ }
 });
+// the version everybody gets by auto-update; the page never shows an older one than that
+const RELEASES = "https://raw.githubusercontent.com/chatgptacc12345personen-stack/obi-releases/main/";
+fetch(RELEASES + "latest.json", { cache: "no-store" }).then((r) => r.ok ? r.json() : {}).then(({ version, platforms }) => {
+  if (!/^\d+\.\d+\.\d+$/.test(version ?? "")) return;
+  const installer = RELEASES + "v" + version + "/OBI-" + version + "-Setup.exe";
+  if (platforms?.["windows-x86_64"]?.url !== installer) return;
+  const current = document.querySelector("[data-download]")?.href.match(/OBI-([0-9.]+)-Setup\.exe$/)?.[1];
+  if (current && version.localeCompare(current, "en", {numeric: true}) < 0) return;
+  for (const e of document.querySelectorAll("[data-version]")) e.textContent = version;
+  for (const a of document.querySelectorAll("[data-download]")) a.href = installer;
+}).catch(() => { /* the version written in the page stays */ });

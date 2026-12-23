@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Plus, Send, Trash2, Undo2, Gamepad2, Wand2, Upload, RotateCw, FlipVertical2, Sparkles, Eye, Rotate3d, ImagePlus, X, Play } from "lucide-react";
 import * as api from "../api";
-import { aiErrorNote, aiErrorText, PremiumLock, QuotaLine, usePremium } from "./premium";
+import { aiErrorNote, aiErrorText, QuotaLine, useCredits } from "./credits";
 import Preview3D, { CustomModel, PlayAnim, SKY_TIMES, SkyTime } from "./Preview3D";
 import { fixTypos, forAi, fresh, Kind, merge, newId, normalizeAny, Spec, summary } from "./design";
 import { Item, ITEMS, ITEM_LABEL, normalizeSword, withItem } from "./swordSpec";
@@ -18,6 +18,8 @@ import { SlotRow, TargetRow, ToolPanel } from "./ToolControls";
 import { setPreviewSkin } from "./toolPreview";
 import { normalizeSkin, paintSkin } from "./skin";
 
+import { useAiReady } from "./AiChat";
+import More, { Step } from "./More";
 import PictureAttach, { pastePicture, pictureWish, useSeesPictures } from "./PictureAttach";
 import { askAi, usePicture } from "./aiTalk";
 import SkyPatterns from "./SkyPatterns";
@@ -55,7 +57,7 @@ const isCustom = (x: unknown): x is CustomModel => {
   return !!m && Array.isArray(m.pos) && Array.isArray(m.idx) && Array.isArray(m.uv) && Array.isArray(m.nrm) && typeof m.texture === "string";
 };
 
-export default function DesignEditor({ t, kind, ai, aiEnabled }: { t: T; kind: Kind; ai: api.AiStatus | null; aiEnabled: boolean }) {
+export default function DesignEditor({ t, kind, aiEnabled }: { t: T; kind: Kind; aiEnabled: boolean }) {
   const de = t("de", "en") === "de";
   const [spec, setSpec] = useState<Spec>(() => fresh(kind));
   const [custom, setCustom] = useState<CustomModel | null>(null);
@@ -90,8 +92,8 @@ export default function DesignEditor({ t, kind, ai, aiEnabled }: { t: T; kind: K
   const [skyTime, setSkyTime] = useState<SkyTime>("noon");
   const [photoSrc, setPhotoSrc] = useState<{ px: Pixels; name: string } | null>(null);
 
-  const aiReady = api.desktop && aiEnabled && !!ai?.ready;
-  const { premium, quota, refresh: refreshQuota } = usePremium();
+  const aiReady = useAiReady(aiEnabled);
+  const { quota, refresh: refreshQuota } = useCredits();
   const sees = useSeesPictures(kind, aiReady);
   const { pic, remembered } = usePicture();
   const [painting, setPainting] = useState(false);
@@ -108,14 +110,7 @@ export default function DesignEditor({ t, kind, ai, aiEnabled }: { t: T; kind: K
     setHistory([]);
     setId(null);
     setStatus("");
-    setMsgs([{
-      from: "onyx",
-      text: kind === "tool"
-        ? t("Wähl oben das Werkzeug und darunter das Grundmodell, oder sag einfach, was du willst: „Karambit fade lila zu blau“, „Axt mit Holzgriff, matt“. Die Fake-Hand hält es so, wie du es im Spiel siehst.", "Pick the tool on top and the base model below it, or just say what you want: \"karambit fade purple to blue\", \"axe with wooden handle, matte\". The fake hand holds it the way you'll see it in game.")
-        : kind === "sword"
-        ? t("Sag mir einfach grob, was du willst, auch nur zwei Wörter reichen. Ich baue ein echtes 3D-Schwert daraus. Danach kannst du Stück für Stück ändern, oder oben ein eigenes 3D-Modell laden.", "Just tell me roughly what you want, two words are enough. I'll build a real 3D sword. Then change it step by step, or load your own 3D model above.")
-        : t("Sag mir grob, wie dein Himmel aussehen soll, zum Beispiel „chill abends“ oder „nur gelb“.", "Tell me roughly how your sky should look, e.g. \"chill evening\" or \"only yellow\"."),
-    }]);
+    setMsgs([]);
     reload();
   }, [kind]);
   useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }); }, [msgs]);
@@ -138,8 +133,7 @@ export default function DesignEditor({ t, kind, ai, aiEnabled }: { t: T; kind: K
       setBusy(false);
       say(!api.desktop
         ? t("In der Browser-Vorschau gibt es keine KI. Im OBI-Launcher baut die KI hier dein Design.", "There is no AI in the browser preview. In the OBI launcher the AI builds your design here.")
-        : t("Die OBI-KI ist gerade nicht erreichbar, darum habe ich nichts geändert. Prüf deine Internetverbindung oder versuch es gleich nochmal.", "The OBI AI can't be reached right now, so nothing changed. Check your connection or try again in a moment."),
-        ai?.error || undefined);
+        : t("Die OBI-KI ist gerade nicht erreichbar, darum habe ich nichts geändert. Prüf deine Internetverbindung oder versuch es gleich nochmal.", "The OBI AI can't be reached right now, so nothing changed. Check your connection or try again in a moment."));
       return;
     }
     let a: Awaited<ReturnType<typeof askAi>>;
@@ -351,18 +345,16 @@ export default function DesignEditor({ t, kind, ai, aiEnabled }: { t: T; kind: K
               {SLOTS.map((sl) => {
                 const ids = new Set(SLOT_ITEMS[sl].map((it) => active.tools?.[it]).filter(Boolean) as string[]);
                 const names = saved.filter((d) => ids.has(d.id)).map((d) => d.name);
-                const locked = !premium && sl !== "blade";
                 const cur = spec.slot === sl;
                 return (
-                  <button key={sl} className={(cur ? "chosen " : "") + (names.length ? "set" : "")} aria-pressed={cur} disabled={locked}
-                    title={locked ? t("Mit Premium", "With Premium") : undefined}
+                  <button key={sl} className={(cur ? "chosen " : "") + (names.length ? "set" : "")} aria-pressed={cur}
                     onClick={() => {
                       const own = saved.find((d) => ids.has(d.id));
                       if (own) open(own);
                       else { change(withModel(fresh("tool") as ToolSpec, sl as Slot), null); setId(null); setStatus(""); }
                     }}>
                     <strong>{SLOT_LABEL[sl][de ? 0 : 1]}</strong>
-                    <small>{names.length ? names.join(", ") : locked ? t("Premium", "Premium") : t("Standard", "Default")}</small>
+                    <small>{names.length ? names.join(", ") : t("Standard", "Default")}</small>
                   </button>
                 );
               })}
@@ -370,7 +362,6 @@ export default function DesignEditor({ t, kind, ai, aiEnabled }: { t: T; kind: K
           </nav>
         )}
       <section className="design-chat glass" aria-label={t("KI-Chat", "AI chat")}>
-        {spec.kind === "tool" && premium && <SlotRow spec={spec} onChange={(s) => change(s)} t={t} />}
         {spec.kind === "sword" && (
           <div className="material-row" role="group" aria-label={t("Welches Schwert im Spiel", "Which sword in game")}>
             {ITEMS.map((m) => (
@@ -385,17 +376,7 @@ export default function DesignEditor({ t, kind, ai, aiEnabled }: { t: T; kind: K
             <input ref={file} type="file" accept={IMPORT_ACCEPT} hidden onChange={(e) => void onFile(e.target.files?.[0])} />
           </div>
         )}
-        {spec.kind === "sky" && (
-          <div className="material-row" role="group" aria-label={t("Himmel aus Foto", "Sky from photo")}>
-            <button className="import-button" onClick={() => photoFile.current?.click()} disabled={busy} title={t("Die KI baut den Himmel aus deinem Foto nach (JPG, PNG, WebP). Das Foto bleibt auf deinem PC, die KI bekommt nur ein kleines Farbraster.", "The AI rebuilds the sky from your photo (JPG, PNG, WebP). The photo stays on your PC, the AI only gets a small color grid.")}>
-              <ImagePlus size={13} />{t("Himmel aus Foto", "Sky from photo")}
-            </button>
-            {photoSrc && !spec.photo && <button className="quiet-button" onClick={() => photoPanorama(photoSrc.px, photoSrc.name, spec)} disabled={busy}><ImagePlus size={13} />{t("Foto als Panorama", "Photo as panorama")}</button>}
-            {spec.figure && <button className="quiet-button" onClick={() => setFigure(null)}><X size={13} />{t("Figur weg", "Remove figure")}</button>}
-            {spec.photo && <button className="quiet-button" onClick={dropPhoto}><X size={13} />{t("Foto weg", "Remove photo")}</button>}
-            <input ref={photoFile} type="file" accept={PHOTO_ACCEPT} hidden onChange={(e) => void onPhoto(e.target.files?.[0])} />
-          </div>
-        )}
+        <Step n={1}>{t("Beschreib es oder wähl etwas aus", "Describe it or pick something")}</Step>
         <div className="chat-log" ref={log} aria-live="polite">
           {msgs.map((m, i) => (
             <div key={i} className={"chat-msg " + m.from}>
@@ -405,9 +386,9 @@ export default function DesignEditor({ t, kind, ai, aiEnabled }: { t: T; kind: K
             </div>
           ))}
           {busy && <div className="chat-msg onyx"><span>{painting ? t("Male das Bild, das dauert etwa 15 Sekunden …", "Painting the picture, this takes about 15 seconds …") : t("Baue …", "Building …")}</span></div>}
-          {msgs.length <= 1 && (
+          {!msgs.length && !busy && (
             <div className="chat-examples">
-              {EXAMPLES[kind].map(([d, e]) => (
+              {EXAMPLES[kind].slice(0, 3).map(([d, e]) => (
                 <button key={d} className="quiet-button" onClick={() => send(de ? d : e)}><Wand2 size={13} />{de ? d : e}</button>
               ))}
             </div>
@@ -419,26 +400,65 @@ export default function DesignEditor({ t, kind, ai, aiEnabled }: { t: T; kind: K
             placeholder={kind === "tool" ? t("z. B. „fade pink zu gold“ oder „rückwärts halten“", "e.g. \"fade pink to gold\" or \"reverse grip\"") : kind === "sword" ? t("z. B. „drache“ oder „klinge länger“", "e.g. \"dragon\" or \"longer blade\"") : t("z. B. „lila nacht mit nordlicht“", "e.g. \"purple night with aurora\"")} />
           <button className="launch" disabled={busy || (!input.trim() && !freshPic)} aria-label={t("Senden", "Send")}><Send size={15} /></button>
         </form>
-        <small className="muted chat-status">
-          {aiReady
-            ? t("OBI-KI · plant das Design, OBI baut das 3D-Modell", "OBI AI · plans the design, OBI builds the 3D model")
-            : !api.desktop
-              ? t("Browser-Vorschau: ohne KI.", "Browser preview: no AI.")
-              : t("KI aus oder nicht erreichbar.", "AI off or not reachable.")}
-        </small>
+        {!aiReady && <small className="muted chat-status">{!api.desktop ? t("Browser-Vorschau: ohne KI.", "Browser preview: no AI.") : t("KI aus oder nicht erreichbar.", "AI off or not reachable.")}</small>}
         <QuotaLine t={t} />
+        {spec.kind === "tool" && <SlotRow spec={spec} onChange={(s) => change(s)} t={t} />}
+        {spec.kind === "sky" && (
+          <div className="material-row" role="group" aria-label={t("Himmel aus Foto", "Sky from photo")}>
+            <button className="import-button" onClick={() => photoFile.current?.click()} disabled={busy} title={t("Die KI baut den Himmel aus deinem Foto nach (JPG, PNG, WebP). Das Foto bleibt auf deinem PC, die KI bekommt nur ein kleines Farbraster.", "The AI rebuilds the sky from your photo (JPG, PNG, WebP). The photo stays on your PC, the AI only gets a small color grid.")}>
+              <ImagePlus size={13} />{t("Himmel aus Foto", "Sky from photo")}
+            </button>
+            {photoSrc && !spec.photo && <button className="quiet-button" onClick={() => photoPanorama(photoSrc.px, photoSrc.name, spec)} disabled={busy}><ImagePlus size={13} />{t("Foto als Panorama", "Photo as panorama")}</button>}
+            {spec.figure && <button className="quiet-button" onClick={() => setFigure(null)}><X size={13} />{t("Figur weg", "Remove figure")}</button>}
+            {spec.photo && <button className="quiet-button" onClick={dropPhoto}><X size={13} />{t("Foto weg", "Remove photo")}</button>}
+            <input ref={photoFile} type="file" accept={PHOTO_ACCEPT} hidden onChange={(e) => void onPhoto(e.target.files?.[0])} />
+          </div>
+        )}
+        {spec.kind === "tool" && spec.free && (
+          <div className="design-actions turn-row" role="group" aria-label={t("Eigenes Modell", "Own model")}>
+            <small className="muted">{t("Eigenes KI-Modell: Farben, Glanz und Form änderst du im Chat („länger“, „mehr grün“, „mit Schokolade“). Gehalten wird es wie das gewählte Grundmodell.", "Own AI model: change colors, shine and shape in the chat (\"longer\", \"more green\"). It is held like the chosen base model.")}</small>
+            <button className="quiet-button" onClick={() => { const { free: _f, ...rest } = spec; change(rest); }}><Sparkles size={14} />{t("Zurück zum Grundmodell", "Back to base model")}</button>
+          </div>
+        )}
+        {spec.kind === "sky" && <More label={t("Bewegtes Muster", "Moving pattern")}><SkyPatterns t={t} layers={spec.layers ?? []} onChange={(layers) => setSpec({ ...spec, layers: layers.length ? layers : undefined })} onMotion={() => setMotion((m) => m + 1)} /></More>}
+        {spec.kind === "tool" && !spec.free && <ToolPanel spec={spec} onChange={(s) => change(s)} t={t} />}
+        {spec.kind === "tool" && SLOT_ITEMS[spec.slot].length > 1 && (
+          <More label={SLOT_ITEMS[spec.slot].every((x) => targets.includes(x)) ? t("Gilt für alle Materialien", "Used for all materials") : t("Gilt für " + targets.length + " Materialien", "Used for " + targets.length + " materials")}>
+            <TargetRow slot={spec.slot} targets={targets} onChange={setTargets} t={t} />
+          </More>
+        )}
       </section>
 
       <section className="design-stage glass">
         <div className="preview-top">
-          <span>{isActive && <b className="live-badge">{t("Im Spiel aktiv", "Active in game")}</b>}{t("3D-Vorschau · ziehen zum Drehen, Mausrad zum Zoomen", "3D preview · drag to rotate, wheel to zoom")}</span>
-          <span>{spec.kind === "tool" ? (view === "hand" ? t("So siehst du es im Spiel", "How you see it in game") : t("Frei drehen", "Free view")) : spec.kind === "sword" ? (custom ? t("Eigenes Modell · ", "Own model · ") : "") + ITEM_LABEL[spec.item][de ? 0 : 1] : t("Himmel", "Sky")}</span>
+          <span><Step n={2}>{t("Ansehen", "Look at it")}</Step>{isActive && <b className="live-badge">{t("Im Spiel aktiv", "Active in game")}</b>}</span>
+          {spec.kind === "tool" && (
+            <span className="back-pick" role="group" aria-label={t("Ansicht", "View")}>
+              <button className={"quiet-button" + (view === "hand" ? " chosen" : "")} aria-pressed={view === "hand"} onClick={() => setView("hand")}><Eye size={13} />{t("Wie im Spiel", "Like in game")}</button>
+              <button className={"quiet-button" + (view === "free" ? " chosen" : "")} aria-pressed={view === "free"} onClick={() => setView("free")}><Rotate3d size={13} />{t("Frei drehen", "Free view")}</button>
+            </span>
+          )}
+          {spec.kind === "sky" && (
+            <span className="back-pick" role="group" aria-label={t("Tageszeit in der Vorschau", "Time of day in preview")}>
+            {(["noon", "night"] as SkyTime[]).map((k) => {
+              const on = (skyTime === "night") === (k === "night");
+              return <button key={k} className={"quiet-button" + (on ? " chosen" : "")} aria-pressed={on} onClick={() => setSkyTime(k)}>{k === "noon" ? t("Tag", "Day") : t("Nacht", "Night")}</button>;
+            })}
+            </span>
+          )}
         </div>
         <Preview3D spec={spec} custom={spec.kind === "sword" ? custom : null} label={custom ? custom.name : summary(spec, de)} view={view} pull={pull} skinKey={skinVer} time={SKY_TIMES[skyTime]} play={play} motion={motion} />
+        <div className="design-actions use-row">
+          <Step n={3} />
+          {isActive
+            ? <button className="quiet-button" onClick={deactivate}><Gamepad2 size={14} />{t("Im Spiel aus", "Off in game")}</button>
+            : <button className="launch" onClick={() => save(true)}><Gamepad2 size={15} />{t("Im Spiel nutzen", "Use in game")}</button>}
+          <button className="quiet-button" onClick={() => save(false)}><Check size={14} />{t("Speichern", "Save")}</button>
+          <button className="quiet-button icon" disabled={!history.length} aria-label={t("Zurück", "Undo")} title={t("Letzte Änderung zurück", "Undo the last change")} onClick={undo}><Undo2 size={14} /></button>
+          <button className="quiet-button" onClick={reset}><Plus size={14} />{t("Neu", "New")}</button>
+        </div>
         {spec.kind === "tool" && (
-          <div className="design-actions turn-row" role="group" aria-label={t("Ansicht", "View")}>
-            <button className={"quiet-button" + (view === "hand" ? " chosen" : "")} aria-pressed={view === "hand"} onClick={() => setView("hand")}><Eye size={14} />{t("Ego-Sicht mit Hand", "First person with hand")}</button>
-            <button className={"quiet-button" + (view === "free" ? " chosen" : "")} aria-pressed={view === "free"} onClick={() => setView("free")}><Rotate3d size={14} />{t("Frei drehen", "Free view")}</button>
+          <div className="design-actions turn-row" role="group" aria-label={t("Bewegung ansehen", "Watch the movement")}>
             {spec.slot !== "bow" && <>
               <button className="quiet-button" onClick={() => playAnim("swing")} title={t("Spielt den Schlag so ab, wie er im Spiel aussieht", "Plays the swing as it looks in game")}><Play size={14} />{t("Schlag", "Swing")}</button>
               <button className="quiet-button" onClick={() => playAnim("inspect")} disabled={spec.inspect === "none"} title={t("Spielt die Inspect-Animation (Taste im Spiel)", "Plays the inspect animation (key in game)")}><Play size={14} />Inspect</button>
@@ -451,12 +471,8 @@ export default function DesignEditor({ t, kind, ai, aiEnabled }: { t: T; kind: K
             )}
           </div>
         )}
-        {spec.kind === "sky" && (
-          <div className="design-actions turn-row sky-time" role="group" aria-label={t("Tageszeit in der Vorschau", "Time of day in preview")}>
-            {(["noon", "night"] as SkyTime[]).map((k) => {
-              const on = (skyTime === "night") === (k === "night");
-              return <button key={k} className={"quiet-button" + (on ? " chosen" : "")} aria-pressed={on} onClick={() => setSkyTime(k)}>{k === "noon" ? t("Tag", "Day") : t("Nacht", "Night")}</button>;
-            })}
+        {spec.kind === "sky" && (spec.figure || (spec.photo && photoSrc)) && (
+          <div className="design-actions turn-row">
             {spec.figure && (
               <label className="sky-horizon">
                 {t("Größe der Figur", "Size of the figure")}
@@ -464,7 +480,7 @@ export default function DesignEditor({ t, kind, ai, aiEnabled }: { t: T; kind: K
                 <button type="button" className={"quiet-button" + (spec.figure.copies > 1 ? " chosen" : "")} aria-pressed={spec.figure.copies > 1} onClick={() => setFigure({ copies: spec.figure!.copies > 1 ? 1 : 4 })}>{t("In jede Richtung", "Every direction")}</button>
               </label>
             )}
-            {spec.photo && photoSrc && premium && (
+            {spec.photo && photoSrc && (
               <label className="sky-horizon">
                 {t("Boden im Foto", "Ground in photo")}
                 <input type="range" min={0} max={0.7} step={0.01} value={spec.photo.horizon} onChange={(e) => setPhotoHorizon(+e.target.value)} />
@@ -473,15 +489,6 @@ export default function DesignEditor({ t, kind, ai, aiEnabled }: { t: T; kind: K
             )}
           </div>
         )}
-        {spec.kind === "sky" && <PremiumLock t={t}><SkyPatterns t={t} layers={spec.layers ?? []} onChange={(layers) => setSpec({ ...spec, layers: layers.length ? layers : undefined })} onMotion={() => setMotion((m) => m + 1)} /></PremiumLock>}
-        {spec.kind === "tool" && spec.free && (
-          <div className="design-actions turn-row" role="group" aria-label={t("Eigenes Modell", "Own model")}>
-            <small className="muted">{t("Eigenes KI-Modell: Farben, Glanz und Form änderst du im Chat („länger“, „mehr grün“, „mit Schokolade“). Gehalten wird es wie das gewählte Grundmodell.", "Own AI model: change colors, shine and shape in the chat (\"longer\", \"more green\"). It is held like the chosen base model.")}</small>
-            {premium && <button className="quiet-button" onClick={() => { const { free: _f, ...rest } = spec; change(rest); }}><Sparkles size={14} />{t("Zurück zum Grundmodell", "Back to base model")}</button>}
-          </div>
-        )}
-        {spec.kind === "tool" && !spec.free && <PremiumLock t={t}><ToolPanel spec={spec} onChange={(s) => change(s)} t={t} /></PremiumLock>}
-        {spec.kind === "tool" && <TargetRow slot={spec.slot} targets={targets} onChange={setTargets} t={t} />}
         {custom && (
           <div className="design-actions turn-row" role="group" aria-label={t("Modell ausrichten", "Align model")}>
             <button className="quiet-button" onClick={() => change(spec, rotate(custom, "y", 90))}><RotateCw size={14} />{t("Seite drehen", "Turn side")}</button>
@@ -490,22 +497,14 @@ export default function DesignEditor({ t, kind, ai, aiEnabled }: { t: T; kind: K
           </div>
         )}
         <p className="design-summary">{custom ? t(`Eigenes 3D-Modell „${custom.name}“, ${Math.round(custom.idx.length / 3).toLocaleString("de-DE")} Dreiecke.`, `Own 3D model "${custom.name}", ${Math.round(custom.idx.length / 3)} triangles.`) : summary(spec, de)}</p>
-        <div className="design-actions">
-          <input aria-label={t("Name", "Name")} value={spec.name} maxLength={40} placeholder={t("Name", "Name")}
-            onChange={(e) => setSpec({ ...spec, name: e.target.value } as Spec)} />
-          <button className="quiet-button" disabled={!history.length} onClick={undo}><Undo2 size={14} />{t("Zurück", "Undo")}</button>
-          <button className="quiet-button" onClick={reset}><Plus size={14} />{t("Neu", "New")}</button>
-          <button className="quiet-button" onClick={() => save(false)}><Check size={14} />{t("Speichern", "Save")}</button>
-          {isActive
-            ? <button className="quiet-button" onClick={deactivate}><Gamepad2 size={14} />{t("Im Spiel aus", "Off in game")}</button>
-            : <button className="launch" onClick={() => save(true)}><Gamepad2 size={15} />{t("Im Spiel nutzen", "Use in game")}</button>}
-        </div>
+        <label className="skin-name">
+          {t("Name", "Name")}
+          <input value={spec.name} maxLength={40} placeholder={kind === "sky" ? t("Mein Himmel", "My sky") : t("Mein Design", "My design")} onChange={(e) => setSpec({ ...spec, name: e.target.value } as Spec)} />
+        </label>
         <p className="area-note" role="status">
           {status || (spec.kind === "tool"
-            ? t("Im Spiel ersetzt das Modell nur bei dir das Item in der Hand, die Fake-Hand siehst nur du in der Ego-Sicht (Minecraft 1.21.6 bis 26.4). Andere sehen das normale Item. Reine Optik, ändert nichts am Spiel.", "In game the model replaces the held item only for you, and the fake hand shows only in your first-person view (Minecraft 1.21.6 to 26.4). Others see the normal item. Purely visual.")
-            : spec.kind === "sword"
-            ? t("Im Spiel ersetzt das 3D-Modell nur bei dir das Schwert in der Hand (Minecraft 1.21.6 bis 26.4). Andere sehen das normale Schwert.", "In game the 3D model replaces the sword in your hand, only for you (Minecraft 1.21.6 to 26.4). Others see the normal sword.")
-            : t("Der Himmel wird nur bei dir angezeigt (Minecraft 1.21.6 bis 26.4). Die Vorschau zeigt ihn wie im Spiel: Sonne und Mond auf ihrer echten Bahn, Sichtfeld 70°.", "The sky is shown only for you (Minecraft 1.21.6 to 26.4). The preview shows it like in game: sun and moon on their real path, 70° field of view."))}
+            ? t("Reine Optik: Nur du siehst es, ab dem nächsten Spielstart. Andere sehen das normale Item.", "Looks only: only you see it, from the next game start. Others see the normal item.")
+            : t("Nur du siehst es, ab dem nächsten Spielstart.", "Only you see it, from the next game start."))}
         </p>
       </section>
 

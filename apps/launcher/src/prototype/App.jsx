@@ -1,22 +1,21 @@
-import { PlanButton, PremiumProvider } from "../studio/premium";
+import { CreditsButton, CreditsProvider, useCredits } from "../studio/credits";
 import React, { useState, useRef, useEffect } from "react";
 import { AccountDialog } from "../AccountDialog";
 import {
   Home,
   UserRound,
   Puzzle,
+  Palette,
   Paintbrush,
+  Globe,
   Sparkles,
   Users,
   Settings,
-  Globe,
   ChevronDown,
   Play,
   Check,
   X,
   SlidersHorizontal,
-  Gem,
-  Pause,
   LoaderCircle,
 } from "lucide-react";
 import logo from "../../../../assets/branding/onyx.svg";
@@ -33,6 +32,7 @@ import UpdateNews from "./UpdateNews.jsx";
 import TitleBar from "./TitleBar.jsx";
 import Splash from "./Splash.jsx";
 import News from "./News.jsx";
+import Tour, { tourSeen } from "./Tour.jsx";
 import * as api from "../api";
 import { scenes } from "./scenes.js";
 import { profileImages } from "./profileImages.js";
@@ -43,13 +43,12 @@ const LOADER_NAMES = { vanilla: "Vanilla", fabric: "Fabric", quilt: "Quilt", neo
 
 const EASE = "cubic-bezier(.22,1,.36,1)";
 
-export default function App({ bridge: b }) {
-  const en = b.config.settings.language === "en";
+export default function App({ bridge }) {
+  const en = bridge.config.settings.language === "en";
   const t = (de, eng) => (en ? eng : de);
-  const setEn = (value) => b.setting("language", value ? "en" : "de");
+  const b = { ...bridge, shown: bridge.config.profiles, idStart: "" };
   const profile = b.profile.id;
   const motion = b.config.settings.animations && !b.reduced;
-  const setMotion = (value) => b.setting("animations", value);
   const [menu, setMenu] = useState(false);
   const [page, setPage] = useState("Home");
   const settings = b.config.settings;
@@ -68,6 +67,10 @@ export default function App({ bridge: b }) {
   const [splash, setSplash] = useState(true);
   const [running, setRunning] = useState(false);
   const [importOpen, setImportOpen] = useState(null);
+  // the tour is offered once, after signing in and after the question about old profiles
+  const [tour, setTour] = useState(null);
+  const [scanned, setScanned] = useState(false);
+  const [editId, setEditId] = useState(null);
   b.openImport = () => setImportOpen("manual");
   // offer the profiles of other launchers, every one of them once: also those that appear later or that an
   // older OBI could not read yet (the list survives a reinstall, so a plain "already asked" was too much)
@@ -79,8 +82,9 @@ export default function App({ bridge: b }) {
       const keys = l.map((c) => `${c.source}|${c.gameDirectory}|${c.name}`);
       if (l.some((c, i) => !seen.includes(keys[i]) && !b.config.profiles.some((p) => p.name === c.name))) setImportOpen("welcome");
       localStorage.setItem("obi-import-seen", JSON.stringify([...new Set([...seen, ...keys])].slice(-400)));
-    }).catch(() => {});
+    }).catch(() => {}).finally(() => setScanned(true));
   }, [b.auth.account]);
+  const tourReady = scanned && !!b.auth.account && !splash && !importOpen && !updater.news && !b.accountOpen && !b.busy;
   useEffect(() => {
     let off = () => {};
     void api.onGameStatus((s) => setRunning(s === "running")).then((u) => (off = u));
@@ -130,19 +134,12 @@ export default function App({ bridge: b }) {
     [Home, "Home", "Home"],
     [UserRound, "Profile", "Profiles"],
     [Puzzle, "Mods", "Mods"],
-    [Paintbrush, "Designs", "Designs"],
-    [Gem, "Items", "Items"],
     [Sparkles, "AI Studio", "AI Studio"],
+    [Paintbrush, "Designs", "Designs"],
     [Users, "Community", "Community"],
     [Settings, "Einstellungen", "Settings"],
   ];
   const navIndex = Math.max(0, nav.findIndex(([, de]) => de === page));
-  const quick = [
-    [Paintbrush, "Designs", "Welten, Akzente, HUD", "Worlds, accents, HUD"],
-    [Puzzle, "Mods", "Performance & Extras", "Performance & extras"],
-    [Sparkles, "AI Studio", "Eigene Looks entwerfen", "Design your own look"],
-    [Users, "Community", "Zusammen spielen", "Play together"],
-  ];
   const pct = b.progress?.total ? Math.round((b.progress.completed / b.progress.total) * 100) : null;
   const wordmark = "OBI";
   const loaderName = LOADER_NAMES[b.profile.loader] || "Vanilla";
@@ -162,7 +159,7 @@ export default function App({ bridge: b }) {
             : { label: t("Minecraft starten", "Launch Minecraft"), sub: b.profile.version + " · " + loaderName };
 
   return (
-    <PremiumProvider>
+    <CreditsProvider>
     <div
       className={`stage native-stage ${motion ? "" : "still"} ${b.config.settings.blur ? "" : "no-blur"}`}
       style={{ "--accent": settings.accent }}
@@ -171,6 +168,7 @@ export default function App({ bridge: b }) {
       <TitleBar t={t} account={b.auth.account} onAccount={b.openAccount} />
       <div className={"launcher" + (splash ? " behind-splash" : "")} data-page={page}>
         <aside className="rail" data-tauri-drag-region>
+          <div className="brand-row">
           <a
             className="brand"
             href="#"
@@ -183,11 +181,13 @@ export default function App({ bridge: b }) {
             <img src={logo} alt="" />
             <span>OBI</span>
           </a>
+          </div>
           <nav aria-label={t("Hauptnavigation", "Main navigation")} style={{ "--i": navIndex }}>
             <span className="nav-indicator" aria-hidden="true" />
             {nav.map(([Icon, de, eng]) => (
               <button
                 key={de}
+                data-nav={de}
                 aria-label={t(de, eng)}
                 className={page === de ? "nav-item active" : "nav-item"}
                 aria-current={page === de ? "page" : undefined}
@@ -199,13 +199,8 @@ export default function App({ bridge: b }) {
             ))}
           </nav>
           <div className="rail-foot">
-            <PlanButton t={t} />
-            <button
-              className="lang"
-              aria-label={t("Sprache wechseln", "Switch language")}
-              title="Deutsch / English"
-              onClick={() => setEn(!en)}
-            >
+            <CreditsButton t={t} />
+            <button className="lang" aria-label={t("Sprache wechseln", "Switch language")} title="Deutsch / English" onClick={() => b.setting("language", en ? "de" : "en")}>
               <Globe size={15} strokeWidth={1.75} />
               <span>{en ? "English" : "Deutsch"}</span>
             </button>
@@ -276,7 +271,6 @@ export default function App({ bridge: b }) {
                       </span>
                     ))}
                   </h2>
-                  <p className="hero-line">{t("Deine Welten warten auf dich.", "Your worlds are waiting for you.")}</p>
                 </section>
                 <div className="scene-meta world-strip">
                   <span className="world-name">
@@ -299,12 +293,11 @@ export default function App({ bridge: b }) {
                   </div>
                   <button
                     className="ghost-icon"
-                    aria-pressed={motion}
-                    onClick={() => setMotion(!motion)}
-                    title={motion ? t("Bewegung aus", "Motion off") : t("Bewegung an", "Motion on")}
-                    aria-label={motion ? t("Bewegung ausschalten", "Turn motion off") : t("Bewegung einschalten", "Turn motion on")}
+                    onClick={() => navigate("Designs")}
+                    title={t("Stil und Farbe ändern", "Change style and color")}
+                    aria-label={t("Stil und Farbe ändern", "Change style and color")}
                   >
-                    {motion ? <Pause size={14} /> : <Play size={14} />}
+                    <Palette size={14} />
                   </button>
                 </div>
 
@@ -337,7 +330,7 @@ export default function App({ bridge: b }) {
                     </button>
                     {menu && (
                       <div className="profile-menu" id="profile-menu">
-                        {b.config.profiles.map((p) => (
+                        {b.shown.map((p) => (
                           <button
                             key={p.id}
                             onClick={() => {
@@ -360,7 +353,10 @@ export default function App({ bridge: b }) {
                     className="edit"
                     title={t("Profil bearbeiten", "Edit profile")}
                     aria-label={t("Profil bearbeiten", "Edit profile")}
-                    onClick={() => navigate("Profile")}
+                    onClick={() => {
+                      setEditId(profile);
+                      navigate("Profile");
+                    }}
                   >
                     <SlidersHorizontal size={17} strokeWidth={1.75} />
                   </button>
@@ -368,7 +364,7 @@ export default function App({ bridge: b }) {
                   <button
                     className={"launch " + (b.busy ? "is-busy" : "")}
                     disabled={b.busy}
-                    onClick={b.start}
+                    onClick={() => b.start()}
                     style={pct !== null ? { "--p": pct + "%" } : undefined}
                     aria-busy={b.busy}
                   >
@@ -385,28 +381,17 @@ export default function App({ bridge: b }) {
                 </div>
                 </div>
 
-                <LaunchLog busy={b.busy} running={running} progress={b.progress} en={en} profileId={b.profile?.id} onConfig={() => b.reload?.()} />
-                <nav className="quick" aria-label={t("Schnellzugriff", "Quick access")}>
-                  {quick.map(([Icon, title, de, eng]) => (
-                    <button key={title} onClick={() => navigate(title)}>
-                      <Icon size={18} strokeWidth={1.75} />
-                      <span>
-                        <strong>{title}</strong>
-                        <small>{t(de, eng)}</small>
-                      </span>
-                    </button>
-                  ))}
-                </nav>
+                <LaunchLog busy={b.busy} running={running} progress={b.progress} en={en} profileId={b.profile?.id} onConfig={() => b.reload?.()} onStart={() => b.start()} onError={(e) => b.fail(e)} />
               </div>
             )}
             <div hidden={page === "Home"}>
               <Areas
                 bridge={{ ...b, updater }}
                 theme={theme}
-                onTheme={(i) => {
-                  setTheme(i);
-                  navigate("Home");
-                }}
+                onTheme={setTheme}
+                editId={editId}
+                onEditDone={() => setEditId(null)}
+                onTour={() => setTour(1)}
                 page={page}
                 t={t}
               />
@@ -417,8 +402,20 @@ export default function App({ bridge: b }) {
 
       {updater.news && !splash && <UpdateNews updater={updater} running={running} t={t} />}
       {importOpen && !(updater.news && !splash) && <ImportProfiles b={b} t={t} welcome={importOpen === "welcome"} onClose={() => setImportOpen(null)} />}
+      <TourOffer ready={tourReady} onOffer={() => setTour((x) => x ?? 0)} />
+      {tour !== null && <Tour t={t} page={page} go={navigate} from={tour} motion={motion} onLanguage={(l) => b.setting("language", l)} onClose={() => setTour(null)} />}
       {b.accountOpen && <AccountDialog status={b.auth} onUpdate={b.setAuth} onClose={b.closeAccount} en={en} />}
     </div>
-    </PremiumProvider>
+    </CreditsProvider>
   );
+}
+
+/** Waits until nothing else is open. Own component because the credits window is known only inside CreditsProvider. */
+function TourOffer({ ready, onOffer }) {
+  const { open } = useCredits();
+  const free = ready && !open;
+  useEffect(() => {
+    if (free && !tourSeen()) onOffer();
+  }, [free]);
+  return null;
 }

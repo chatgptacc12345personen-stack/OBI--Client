@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // OBI AI server: holds the OpenAI key and answers the launcher's Studio AI requests, so players use the
 // AI without ever seeing the key. Only fixed OBI tasks (design / plan) with OBI's own prompts are
-// possible, never free prompts. Limits per player and per IP, premium tokens with higher limits, and a
-// daily spending cap. No dependencies; Node.js >= 20. See README.md.
+// possible, never free prompts. Limits per player and per IP, keys with higher limits, and a
+// daily spending cap. For the own PC: credits exist only in the Cloudflare Worker (services/ai-worker). No dependencies; Node.js >= 20. See README.md.
 import http from "node:http";
 import { Budget, KINDS, PAINT_SHARE, checkPicture, pictureAnswer, pictureCostUsd, pictureRequest, Limiter, maxBody, checkDesign, checkPlan, costUsd, designRequest, designWithLookup, FREE, loadPrompts, monthEnd, periodEnd, planOf, PREMIUM as PREMIUM_PLAN, Quota, modelFor, tokenList, planRequest, researchCostUsd, responseText, validClient } from "./lib.mjs";
 
@@ -139,7 +139,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, out);
     }
     body.paint = premium && body.v === 2; // decided here, never by the launcher
-    const best = modelFor(body.kind, MODEL, budget.spent, budget.daily, env.OBI_AI_STRONG !== "off", !!body.image);
+    const best = modelFor(body.kind, MODEL, budget.spent, budget.daily, env.OBI_AI_STRONG !== "off" && premium, !!body.image);
     const build = (m) => designWithLookup(prompts, m, body, { chat: async (b) => ({ answer: await openai(b), usd: 0 }), research, searchModel: MODEL, allowLookup: premium && env.OBI_AI_WEB !== "off" && budget.open() });
     const out = design
       ? (await build(best).catch((e) => { if (best === MODEL) throw e; console.error("strong model failed:", e.message); return build(MODEL); })).answer

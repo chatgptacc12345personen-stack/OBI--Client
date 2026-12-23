@@ -4,17 +4,16 @@ const $ = (q) => document.querySelector(q), q = new URLSearchParams(location.sea
 const box = document.querySelector(`input[name=what][value="${CSS.escape(q.get("was") ?? "")}"]`) ?? document.querySelector("input[name=what]");
 box.checked = true;
 const INC = {
-  premium: () => [tr("Alle Premium-Cosmetics", "All Premium cosmetics"), tr("Item-Designs für Kristall, Totem und mehr", "Item designs for crystal, totem and more"), tr("Alle Regler im Design-Studio", "Every control in the design studio"), tr("25 KI-Anfragen in zwei Wochen", "25 AI requests every two weeks")],
-  tokens: () => [tr("Über 800 Cosmetics in der Garderobe", "Over 800 cosmetics in the wardrobe"), tr("Gekauftes gehört dir für immer", "What you buy is yours forever"), tr("Tokens verfallen nicht", "Tokens never expire")],
+  tokens: () => [tr("Guthaben für den OBI Client", "Credit for OBI Client"), tr("Gekauftes gehört dir für immer", "What you buy is yours forever"), tr("Credits verfallen nicht", "Credits never expire")],
 };
 function chosen() {
-  const i = document.querySelector("input[name=what]:checked"), prem = i.value === "premium", price = euro(+i.dataset.cents);
+  const i = document.querySelector("input[name=what]:checked"), price = euro(+i.dataset.cents);
   $("#sum").textContent = $("#sub").textContent = $("#ticket-price").textContent = price;
-  $("#ticket-kind").textContent = prem ? "Premium" : "Tokens";
-  $("#ticket-name").textContent = prem ? "OBI Premium" : num(+i.dataset.tokens) + " Tokens";
-  $("#ticket-what").textContent = prem ? tr("30 Tage voller Zugang, endet von selbst, kein Abo", "30 days of full access, ends by itself, no subscription") : tr("Für deine Garderobe, sie bleiben für immer", "For your wardrobe, yours forever");
-  $("#billing").textContent = prem ? tr("Einmalig, 30 Tage", "Once, 30 days") : tr("Einmalig", "Once");
-  $("#includes").replaceChildren(...INC[prem ? "premium" : "tokens"]().map((s) => Object.assign(document.createElement("li"), { textContent: s })));
+  $("#ticket-kind").textContent = "Credits";
+  $("#ticket-name").textContent = num(+i.dataset.tokens) + " Credits";
+  $("#ticket-what").textContent = tr("Für deine Designs und Cosmetics", "For designs and cosmetics");
+  $("#billing").textContent = tr("Einmalig", "Once");
+  $("#includes").replaceChildren(...INC.tokens().map((s) => Object.assign(document.createElement("li"), { textContent: s })));
   history.replaceState(null, "", "?was=" + i.value);
 }
 function method() {

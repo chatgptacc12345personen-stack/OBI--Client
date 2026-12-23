@@ -1,0 +1,34 @@
+# Publishes the website (apps/website) to Cloudflare Workers without the build PC.
+# Needs the repository secret CLOUDFLARE_API_TOKEN (Cloudflare template "Edit Cloudflare Workers").
+# Without it the job only says so and publishes nothing.
+name: Website
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-te10q4]
+    paths: ['apps/website/**', '.github/workflows/website.yml']
+
+concurrency:
+  group: website
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the secret
+        id: key
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "::warning::CLOUDFLARE_API_TOKEN is missing, nothing was published."; fi
+      - name: Publish
+        if: steps.key.outputs.ok == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          workingDirectory: apps/website
+          command: deploy

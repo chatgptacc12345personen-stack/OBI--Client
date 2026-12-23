@@ -55,9 +55,9 @@ public class ShopTest implements FabricClientGameTest {
         ctx.waitTicks(120);
         ctx.setScreen(TitleScreen::new);
         ctx.waitTicks(100);
-        Wear free = Wardrobe.get(Wear.Slot.WINGS, "angel"), dear = Wardrobe.of(Wear.Slot.WINGS).stream().filter(w -> !ObiShop.may(w) && !ObiShop.premiumOnly(w)).findFirst().orElseThrow(),
-            prem = Wardrobe.of(Wear.Slot.HALO).stream().filter(ObiShop::premiumOnly).findFirst().orElseThrow();
-        check(ctx, "most is locked, some is free", () -> ObiShop.may(free) && !ObiShop.may(prem));
+        Wear free = Wardrobe.get(Wear.Slot.WINGS, "angel"), dear = Wardrobe.of(Wear.Slot.WINGS).stream().filter(w -> !ObiShop.may(w)).findFirst().orElseThrow(),
+            once = Wardrobe.get(Wear.Slot.WINGS, "dragon"); // came with Premium, costs credits now
+        check(ctx, "most is locked, some is free", () -> ObiShop.may(free) && !ObiShop.may(once) && ObiShop.price(once) == 150);
         PartyTest.tap(ctx, "Markt");
         shot(ctx, "1-market-new");
         PartyTest.tap(ctx, "Konto verbinden");
@@ -79,8 +79,8 @@ public class ShopTest implements FabricClientGameTest {
         ctx.runOnClient(c -> ObiWardrobe.slot = Wear.Slot.WINGS);
         PartyTest.tap(ctx, "Garderobe");
         shot(ctx, "4-wardrobe");
-        ctx.runOnClient(c -> Outfit.wear(Wear.Slot.HALO, prem));
-        shot(ctx, "5-premium");
+        ctx.runOnClient(c -> Outfit.wear(Wear.Slot.WINGS, once));
+        shot(ctx, "5-once-premium");
         ctx.runOnClient(c -> Outfit.wear(Wear.Slot.WINGS, dear));
         check(ctx, "only tried on", () -> Outfit.trying == dear && Outfit.of(Wear.Slot.WINGS) == null);
         shot(ctx, "6-try");
@@ -106,7 +106,7 @@ public class ShopTest implements FabricClientGameTest {
                 c.setScreen(ObiMenu.page(null, 3));
             });
             ctx.waitTicks(20);
-            ctx.runOnClient(c -> Outfit.wear(Wear.Slot.HAT, Wardrobe.of(Wear.Slot.HAT).stream().filter(w -> !ObiShop.may(w) && !ObiShop.premiumOnly(w)).findFirst().orElseThrow()));
+            ctx.runOnClient(c -> Outfit.wear(Wear.Slot.HAT, Wardrobe.of(Wear.Slot.HAT).stream().filter(w -> !ObiShop.may(w)).findFirst().orElseThrow()));
             shot(ctx, "9-menu");
             ctx.runOnClient(c -> {
                 c.setScreen(null);

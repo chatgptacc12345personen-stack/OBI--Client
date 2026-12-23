@@ -1,4 +1,4 @@
-# ONYX Client · Agent-Kontext
+# OBI Client · Agent-Kontext
 
 Windows-Launcher (später eigener Client) für Minecraft Java. Ziel: hohe FPS und starke Anpassbarkeit. Antworten und UI-Texte auf Deutsch, UI zusätzlich Englisch.
 
@@ -20,6 +20,7 @@ npm run dev                      # Browser-Vorschau http://127.0.0.1:1420
 npm test; npm run build          # Unit-Tests, TS + Vite
 npx playwright test --trace off  # Browser-Tests (startet Dev-Server selbst)
 . .\scripts\use-local-toolchain.ps1; cargo test --manifest-path <crate>/Cargo.toml
+.\scripts\test-versions.ps1 1.20.1,26.4  # echtes Spiel mit OBI-Designs je Version (ohne Angabe: alle)
 .\scripts\build-windows.ps1      # alle Tests + Release-EXE + NSIS + ZIP nach artifacts/
 ```
 
@@ -37,4 +38,6 @@ Live-Downloadprüfung: `cargo run --release --manifest-path services/game-launch
 - Nach Änderungen: Tests der betroffenen Schicht ausführen, `PROJECT_STATUS.md` und `CHANGELOG.md` aktualisieren.
 - Nie Minecraft-Kompatibilität behaupten ohne echten Spielstart.
 
-Siehe `PROJECT_STATUS.md` (Ist-Stand), `ROADMAP.md`, `CHANGELOG.md`, Details in `docs/`.
+- Arbeit immer auf einem eigenen Zweig committen, nie nur im Ordner liegen lassen. Veröffentlichen nur nach `docs/UPDATES.md`.
+
+Siehe `PROJECT_STATUS.md` (Ist-Stand), `ROADMAP.md`, `CHANGELOG.md`, Details in `docs/`. `docs/archiv` ist abgeschlossen.

@@ -168,7 +168,7 @@ pub fn valid_id(id: &str) -> bool {
 }
 
 /// Only icons from Modrinth's CDN reach the UI.
-fn icon(v: &Value) -> Option<String> {
+pub(crate) fn icon(v: &Value) -> Option<String> {
     let raw = v["icon_url"].as_str()?;
     let url = reqwest::Url::parse(raw).ok()?;
     (url.scheme() == "https" && url.host_str() == Some("cdn.modrinth.com")).then(|| url.to_string())
@@ -381,7 +381,7 @@ pub fn read_manifest(mods: &Path) -> Vec<InstalledMod> {
         .collect()
 }
 
-fn write_manifest(mods: &Path, list: &[InstalledMod]) -> Result<()> {
+pub(crate) fn write_manifest(mods: &Path, list: &[InstalledMod]) -> Result<()> {
     std::fs::create_dir_all(mods).map_err(|e| e.to_string())?;
     let mut temp = tempfile::NamedTempFile::new_in(mods).map_err(|e| e.to_string())?;
     serde_json::to_writer_pretty(&mut temp, list).map_err(|e| e.to_string())?;

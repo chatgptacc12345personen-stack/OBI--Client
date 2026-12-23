@@ -346,7 +346,7 @@ final class Kit {
         face(g, ObiParty.skin(id).texture(), x, y, s, a);
     }
 
-    private static void face(DrawContext g, Identifier skin, float x, float y, float s, float a) {
+    static void face(DrawContext g, Identifier skin, float x, float y, float s, float a) {
         Soft.image(g, skin, x * U, y * U, s * U, s * U, rad(s / 2f, s, s) * U, 8 / 64f, 8 / 64f, 16 / 64f, 16 / 64f, false, al(0xFFFFFFFF, a));
         Soft.image(g, skin, x * U, y * U, s * U, s * U, rad(s / 2f, s, s) * U, 40 / 64f, 8 / 64f, 48 / 64f, 16 / 64f, false, al(0xFFFFFFFF, a));
         ring(g, x, y, s, s, s / 2f, 1.5f, al(0x40FFFFFF, a), al(0x20FFFFFF, a));

@@ -1,25 +1,18 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Check, Copy, LoaderCircle, Undo2, Wrench, X } from "lucide-react";
+import { ChevronDown, Copy, RefreshCw, Wrench, X } from "lucide-react";
 import * as api from "../api";
 import { phaseLabel } from "../errors";
+import RepairPanel from "./RepairPanel.jsx";
+import { reportSummary } from "./modReport";
 
 /**
  * Start field on the home screen: while OBI installs and starts Minecraft (and while it runs) it shows
  * the phase and the live launcher/game log instead of dimming the client. Lines come already redacted
- * from the backend; at most 400 are kept. After a crash "Automatisch reparieren" looks for known causes and
- * fixes them one by one, each with an undo; what it does not recognise it says so.
+ * from the backend; at most 400 are kept. A crash while starting is repaired by the backend on its own, a
+ * later one with the button; the card says in plain words what was wrong and what was changed. The log
+ * folds away as soon as there is such a card.
  */
-const CAUSE = {
-  "missing-dependency": ["Einer Mod fehlt eine andere Mod, die sie braucht.", "A mod is missing another mod it needs."],
-  "wrong-minecraft": ["Eine Mod ist für eine andere Minecraft-Version gebaut.", "A mod is built for another Minecraft version."],
-  incompatible: ["Zwei Mods vertragen sich nicht.", "Two mods do not work together."],
-  mixin: ["Eine Mod greift in Minecraft ein und ist dabei abgestürzt.", "A mod crashed while changing Minecraft."],
-  "broken-jar": ["Eine Mod-Datei ist kaputt.", "A mod file is broken."],
-  memory: ["Dem Spiel ist der Arbeitsspeicher ausgegangen.", "The game ran out of memory."],
-  java: ["Das Java auf deinem PC passt nicht oder ist kaputt.", "The Java on your PC does not fit or is broken."],
-};
-
-export default function LaunchLog({ busy, running, progress, en, profileId, onConfig }) {
+export default function LaunchLog({ busy, running, progress, en, profileId, onConfig, onStart, onError }) {
   const t = (de, e) => (en ? e : de);
   const [lines, setLines] = useState([]);
   const [open, setOpen] = useState(false);
@@ -27,32 +20,18 @@ export default function LaunchLog({ busy, running, progress, en, profileId, onCo
   const stick = useRef(true);
   const lastPhase = useRef("");
   const [exit, setExit] = useState(null); // exit code of the last run, null while none ended
-  const [repair, setRepair] = useState(null); // null | "busy" | findings[]
-  const [applied, setApplied] = useState({}); // index -> true
+  const [repair, setRepair] = useState(null); // api.RepairRun
+  const [mods, setMods] = useState(null); // api.ModReport of this start
+  const [showLog, setShowLog] = useState(null); // null: open unless there is a repair card
   const push = (l) => {
     const m = /^Minecraft exited: (?:Some\((-?\d+)\)|None)/.exec(l);
     if (m) setExit(m[1] === undefined ? -1 : Number(m[1]));
     setLines((cur) => [...cur.slice(-399), l]);
   };
   const crashed = !busy && !running && exit !== null && exit !== 0;
-  const diagnose = async () => {
-    if (!profileId) return;
-    setRepair("busy");
-    setApplied({});
-    try { setRepair(await api.repairDiagnose(profileId)); } catch { setRepair([]); }
-  };
-  const apply = async (i, f, undo) => {
-    try {
-      await api.repairApply(profileId, f, undo);
-      setApplied((a) => ({ ...a, [i]: !undo }));
-      if (f.kind === "ram") onConfig?.();
-    } catch (e) {
-      push("Repair: " + String(e));
-    }
-  };
-  const fixLabel = (f) => f.kind === "disableMod" ? t(`„${f.name}“ ausschalten`, `Turn off "${f.name}"`)
-    : f.kind === "ram" ? t(`Arbeitsspeicher von ${f.from / 1024} auf ${f.to / 1024} GB`, `Memory from ${f.from / 1024} to ${f.to / 1024} GB`)
-    : t("Mojangs eigenes Java nutzen", "Use Mojang's own Java");
+  const card = repair?.state && repair.profileId === profileId ? repair : null;
+  const act = (job) => job.catch((e) => onError?.(e));
+  const logOpen = showLog ?? !card;
 
   useEffect(() => {
     let off = () => {};
@@ -60,7 +39,22 @@ export default function LaunchLog({ busy, running, progress, en, profileId, onCo
     return () => off();
   }, []);
   useEffect(() => {
-    if (busy) { setOpen(true); setExit(null); setRepair(null); if (!running) { setLines([]); lastPhase.current = ""; } }
+    const offs = [];
+    let gone = false;
+    const keep = (u) => (gone ? u() : offs.push(u));
+    void api.onRepair((r) => {
+      setRepair(r);
+      if (r.state) setOpen(true);
+    }).then(keep);
+    void api.onModsUpdated(setMods).then(keep);
+    return () => { gone = true; offs.forEach((u) => u()); };
+  }, []);
+  // the repair can change the memory of the profile
+  const ram = JSON.stringify(repair?.rounds.flatMap((r) => r.fixes.filter((f) => f.kind === "ram")) ?? []);
+  const lastRam = useRef("[]");
+  useEffect(() => { if (ram !== lastRam.current) { lastRam.current = ram; onConfig?.(); } }, [ram]);
+  useEffect(() => {
+    if (busy) { setOpen(true); setExit(null); setMods(null); setShowLog(null); if (!running) { setLines([]); lastPhase.current = ""; } }
   }, [busy]);
   useEffect(() => {
     const ph = progress?.phase;
@@ -71,7 +65,7 @@ export default function LaunchLog({ busy, running, progress, en, profileId, onCo
   }, [lines]);
 
   if (!open && !busy && !running) return null;
-  const state = running ? t("Minecraft läuft", "Minecraft is running") : busy ? t("Startet …", "Starting …") : crashed ? t("Abgestürzt", "Crashed") : t("Beendet", "Stopped");
+  const state = running ? t("Minecraft läuft", "Minecraft is running") : busy ? (card ? t("Repariert …", "Repairing …") : t("Startet …", "Starting …")) : crashed ? t("Abgestürzt", "Crashed") : t("Beendet", "Stopped");
   return (
     <section className="launch-log glass" aria-label={t("Start-Logs", "Launch log")}>
       <header>
@@ -79,31 +73,17 @@ export default function LaunchLog({ busy, running, progress, en, profileId, onCo
         <strong>{state}</strong>
         <small>{t("Start-Logs", "Launch log")}</small>
         <button className="icon-only" title={t("Kopieren", "Copy")} aria-label={t("Logs kopieren", "Copy log")} onClick={() => void navigator.clipboard?.writeText(lines.join("\n"))}><Copy size={14} /></button>
-        {crashed && profileId && repair === null && <button className="quiet-button repair-start" onClick={() => void diagnose()}><Wrench size={14} />{t("Automatisch reparieren", "Repair automatically")}</button>}
+        {crashed && profileId && !card && <button className="quiet-button repair-start" onClick={() => void act(api.repairNow(profileId))}><Wrench size={14} />{t("Automatisch reparieren", "Repair automatically")}</button>}
+        {card && <button className="quiet-button log-toggle" aria-expanded={logOpen} onClick={() => setShowLog(!logOpen)}><ChevronDown size={14} />{t("Log", "Log")}</button>}
         {!busy && !running && <button className="icon-only" aria-label={t("Schließen", "Close")} onClick={() => setOpen(false)}><X size={14} /></button>}
       </header>
-      {crashed && repair !== null && (
-        <div className="repair" role="status">
-          {repair === "busy" ? <p><LoaderCircle size={14} className="spin" />{t("Lese die Logs …", "Reading the logs …")}</p>
-            : repair.length === 0 ? <p>{t("Ich habe keine bekannte Ursache gefunden und ändere darum nichts. Kopier die Logs oben rechts, wenn du Hilfe suchst.", "I found no known cause, so I change nothing. Copy the log (top right) if you look for help.")}</p>
-            : repair.map((f, i) => (
-              <div className="repair-item" key={i}>
-                <div>
-                  <strong>{(CAUSE[f.cause] || ["Unbekannte Ursache.", "Unknown cause."])[en ? 1 : 0]}</strong>
-                  <small title={f.evidence}>{f.evidence}</small>
-                </div>
-                {f.fix ? (applied[i]
-                  ? <><span className="repair-done"><Check size={13} />{t("Erledigt", "Done")}</span><button className="quiet-button" onClick={() => void apply(i, f.fix, true)}><Undo2 size={13} />{t("Rückgängig", "Undo")}</button></>
-                  : <button className="launch" onClick={() => void apply(i, f.fix, false)}>{fixLabel(f.fix)}</button>)
-                  : <small className="muted">{t("Dafür kenne ich keine sichere Reparatur.", "I know no safe fix for this.")}</small>}
-              </div>
-            ))}
-          {Array.isArray(repair) && repair.some((f, i) => applied[i]) && <p className="muted">{t("Starte Minecraft jetzt neu. Ausgeschaltete Mods schaltest du unter Mods wieder ein.", "Start Minecraft again now. Turned-off mods can be switched on again under Mods.")}</p>}
-        </div>
+      {card && <RepairPanel run={card} busy={busy} running={running} t={t} onStart={onStart} onUndo={(i) => void act(api.repairUndo(profileId, i))} />}
+      {!card && mods && reportSummary(mods, t) && (
+        <p className="mods-note"><RefreshCw size={13} />{reportSummary(mods, t)}. {t("Alles dazu unter Mods › Installiert.", "See Mods › Installed.")}</p>
       )}
-      <pre ref={box} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24; }}>
+      {logOpen &&       <pre ref={box} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24; }}>
         {lines.length ? lines.join("\n") : t("Warte auf Ausgabe …", "Waiting for output …")}
-      </pre>
+      </pre>}
     </section>
   );
 }

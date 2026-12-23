@@ -24,7 +24,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 
 /**
- * What of the wardrobe is yours. Prices come with the mod (assets/obi/shop.json); tokens, Premium and what you
+ * What of the wardrobe is yours. Prices come with the mod (assets/obi/shop.json); credits (tokens in the code) and what you
  * bought are kept by the OBI server, which charges by the same list. Off until you connect your account.
  */
 final class ObiShop {
@@ -32,10 +32,9 @@ final class ObiShop {
 
     record Pack(int tokens, int cents) {}
 
-    /** "f" free, "p400" with Premium, "t900" for tokens. */
+    /** "f" free, "t900" for 900 credits; "p400" is something that once came with Premium and now costs 400. */
     private static final Map<String, String> ITEMS = new HashMap<>();
     static final java.util.List<Pack> PACKS = new java.util.ArrayList<>();
-    static int premiumCents;
     private static int bundle = 100, bundleMin, bundleMax = Integer.MAX_VALUE;
 
     static {
@@ -43,7 +42,6 @@ final class ObiShop {
             JsonObject o = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
             o.getAsJsonObject("items").entrySet().forEach(e -> ITEMS.put(e.getKey(), e.getValue().getAsString()));
             for (JsonElement p : o.getAsJsonArray("packs")) PACKS.add(new Pack(p.getAsJsonObject().get("tokens").getAsInt(), p.getAsJsonObject().get("cents").getAsInt()));
-            premiumCents = o.get("premiumCents").getAsInt();
             bundle = o.get("bundle").getAsInt();
             bundleMin = o.get("bundleMin").getAsInt();
             bundleMax = o.get("bundleMax").getAsInt();
@@ -60,7 +58,6 @@ final class ObiShop {
     static boolean on;
     static boolean known, busy;
     static int tokens;
-    static boolean premium;
     private static final Set<String> owned = new HashSet<>();
 
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
@@ -71,7 +68,7 @@ final class ObiShop {
     });
     private static boolean loaded;
     private static String token, say = "";
-    private static long sayUntil, sureUntil, nextTry;
+    private static long sayUntil, sureUntil, sureAt, nextTry;
 
     // ------------------------------------------------------------------ what is whose
 
@@ -79,20 +76,14 @@ final class ObiShop {
         return w.slot.name() + "/" + w.id;
     }
 
-    /** May be worn: free, bought, or with Premium. An outfit: all of it. */
+    /** May be worn: free or bought. An outfit: all of it. */
     static boolean may(Wear w) {
         if (test) return true;
         if (w.slot == Wear.Slot.SET) return w.pieces().stream().allMatch(ObiShop::may);
-        String t = ITEMS.getOrDefault(key(w), "t0");
-        return t.equals("f") || owned.contains(key(w)) || premium && t.startsWith("p");
+        return ITEMS.getOrDefault(key(w), "t0").equals("f") || owned.contains(key(w));
     }
 
-    /** Belongs to Premium and cannot be bought alone. */
-    static boolean premiumOnly(Wear w) {
-        return w.slot != Wear.Slot.SET && ITEMS.getOrDefault(key(w), "").startsWith("p");
-    }
-
-    /** Price in tokens for what is still missing. */
+    /** Price in credits for what is still missing. */
     static int price(Wear w) {
         if (w.slot != Wear.Slot.SET) return worth(w);
         int sum = 0;
@@ -114,7 +105,7 @@ final class ObiShop {
         return Ui.tr(s.replace('.', ',') + " €", "€" + s);
     }
 
-    /** What so many tokens cost in money (the small pack, so never too little). */
+    /** What so many credits cost in money (the small pack, so never too little). */
     static int cents(int n) {
         return PACKS.isEmpty() ? 0 : Math.round(n * (float) PACKS.get(0).cents() / PACKS.get(0).tokens());
     }
@@ -138,27 +129,26 @@ final class ObiShop {
     static String line(Wear w) {
         String s = saying();
         if (!s.isEmpty()) return s;
-        if (premiumOnly(w)) return Ui.tr("Gehört zu OBI Premium", "Part of OBI Premium");
         int p = price(w);
-        return num(p) + " Tokens (" + euro(cents(p)) + ")" + (known ? Ui.tr(" · du hast ", " · you have ") + num(tokens) : "");
+        return num(p) + " Credits (" + euro(cents(p)) + ")" + (known ? Ui.tr(" · du hast ", " · you have ") + num(tokens) : "");
     }
 
     /** What the button says. */
     static String verb(Wear w) {
         if (busy) return "…";
-        if (premiumOnly(w)) return Ui.tr("Zum Markt", "To the market");
-        if (!known || tokens < price(w)) return Ui.tr("Tokens holen", "Get tokens");
+        if (!known || tokens < price(w)) return Ui.tr("Credits holen", "Get credits");
         return Kit.ms() < sureUntil ? Ui.tr("Ja, kaufen", "Yes, buy") : Ui.tr("Kaufen", "Buy");
     }
 
-    /** The button: asks once more, then buys; without tokens it leads to the market. */
+    /** The button: asks once more, then buys; without credits it leads to the market. */
     static void press(Wear w, Runnable market) {
         if (busy) return;
-        if (premiumOnly(w) || !known || tokens < price(w)) market.run();
+        if (!known || tokens < price(w)) market.run();
         else if (Kit.ms() >= sureUntil) {
-            sureUntil = Kit.ms() + 5000;
+            sureAt = Kit.ms();
+            sureUntil = sureAt + 5000;
             version++;
-        } else {
+        } else if (Kit.ms() - sureAt >= 500) { // a double click is no answer
             sureUntil = 0;
             JsonObject o = new JsonObject();
             o.addProperty("item", key(w));
@@ -176,7 +166,7 @@ final class ObiShop {
         JsonObject o = new JsonObject();
         o.addProperty("code", code.strip());
         int before = tokens;
-        ask("POST", "/shop/redeem", o, () -> say(tokens > before ? "+" + num(tokens - before) + " Tokens" : premium ? Ui.tr("OBI Premium ist aktiv", "OBI Premium is active") : Ui.tr("Eingelöst", "Redeemed")));
+        ask("POST", "/shop/redeem", o, () -> say(tokens > before ? "+" + num(tokens - before) + " Credits" : Ui.tr("Eingelöst", "Redeemed")));
     }
 
     // ------------------------------------------------------------------ server
@@ -248,7 +238,7 @@ final class ObiShop {
             int sum = 0;
             for (int i = before; i < pass.level(); i++) sum += pass.rewards()[i];
             net.minecraft.client.gui.components.toasts.SystemToast.add(Minecraft.getInstance().gui.toastManager(), net.minecraft.client.gui.components.toasts.SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
-                net.minecraft.network.chat.Component.literal("OBI Pass · Level " + pass.level()), net.minecraft.network.chat.Component.literal("+" + num(sum) + " Tokens"));
+                net.minecraft.network.chat.Component.literal("OBI Pass · Level " + pass.level()), net.minecraft.network.chat.Component.literal("+" + num(sum) + " Credits"));
         });
     }
 
@@ -328,8 +318,6 @@ final class ObiShop {
                 }
                 if (state != null) {
                     tokens = state.get("tokens").getAsInt();
-                    premium = state.get("premium").getAsBoolean();
-                    ItemDesigns.premium(premium);
                     owned.clear();
                     for (JsonElement e : state.getAsJsonArray("owned")) owned.add(e.getAsString());
                     if (state.has("pass")) pass = pass(state.getAsJsonObject("pass"));
@@ -342,7 +330,7 @@ final class ObiShop {
 
     private static String explain(String e) {
         return switch (e == null ? "" : e) {
-            case "too_few" -> Ui.tr("Dafür reichen deine Tokens nicht", "You do not have enough tokens");
+            case "too_few" -> Ui.tr("Dafür reichen deine Credits nicht", "You do not have enough credits");
             case "price_changed" -> Ui.tr("Der Preis hat sich geändert. Bitte OBI aktualisieren", "The price changed. Please update OBI");
             case "bad_code" -> Ui.tr("Diesen Code gibt es nicht", "There is no such code");
             case "used_code" -> Ui.tr("Dieser Code ist schon eingelöst", "This code was used already");

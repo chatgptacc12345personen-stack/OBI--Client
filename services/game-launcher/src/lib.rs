@@ -13,6 +13,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 pub mod fabric;
 pub mod forge;
 pub mod modpack;
+pub mod mod_updates;
 pub mod mods;
 pub mod news;
 pub mod process;

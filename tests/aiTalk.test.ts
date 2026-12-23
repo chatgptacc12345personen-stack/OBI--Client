@@ -36,7 +36,7 @@ describe("the AI chats remember the picture", () => {
     aiPicture.mockResolvedValue({ image: "data:edited" });
     const tell = vi.fn(), a = await askAi("items", "mantel blau", {}, true, tell);
     expect(tell).toHaveBeenCalledOnce();
-    expect(aiPicture).toHaveBeenCalledWith("blue coat", "data:photo", false, 2);
+    expect(aiPicture).toHaveBeenCalledWith("blue coat", "data:photo", false, 2, null);
     expect(a.painted?.url).toBe("data:edited");
     expect((a.raw.changes as { cut: unknown }[])[0].cut).toEqual(box); // the figure stands where it stood
     await askAi("items", "und größer", {}, true);
@@ -52,7 +52,7 @@ describe("the AI chats remember the picture", () => {
     aiDesign.mockResolvedValue({ reply: "ok", use: "figure", redraw: { how: "new", prompt: "a dragon", cutout: true } });
     aiPicture.mockResolvedValue({ image: "data:clear" });
     const a = await askAi("sky", "ein drache", {}, true);
-    expect(aiPicture).toHaveBeenCalledWith("a dragon", null, true, 1);
+    expect(aiPicture).toHaveBeenCalledWith("a dragon", null, true, 1, null);
     expect(a.raw.cut).toEqual({ box: [0, 0, 100, 100], outline: [] });
     expect(a.pic?.url).toBe("data:clear");
   });

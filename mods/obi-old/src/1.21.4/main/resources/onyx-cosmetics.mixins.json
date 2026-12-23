@@ -2,7 +2,10 @@
   "required": true,
   "package": "de.onyx.cosmetics.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["ClientWorldSkyMixin", "DimensionEffectsMixin", "FogColorMixin", "SkyRenderingMixin", "ShaderSkyMixin", "CloudRendererMixin", "SpecialModelTypesAccessor", "InGameHudMixin", "WorldRendererOutlineMixin", "HeldItemRendererMixin", "ArmorFeatureMixin", "EquipmentRendererMixin", "LivingEntitySwingMixin", "PlayerCapeMixin", "CapeFeatureMixin", "MinecraftClientMixin", "WorldRendererFxMixin", "LivingEntityRendererInvoker", "PlayerEntityRendererMixin", "MenuScreenMixin", "MenuButtonMixin", "LoadingScreenMixin",
+  "client": ["ItemGuardDropMixin", "ItemGuardClickMixin", "ItemGuardCreativeMixin", "ZoomFovMixin", "ZoomMouseMixin", "ZoomToolbarMixin",
+    "ItemScaleHandMixin", "ItemScaleBodyMixin", "ItemScaleGroundMixin", "ItemScaleSlotMixin", "ItemScaleScreenMixin", "ItemScaleHotbarMixin",
+    "ElytraFeatureMixin", "HeadFeatureMixin", "GameOptionsMixin", "KeyBindingMixin", "MenuHudMixin", "LiveCameraMixin", "LiveHandMixin", "GlassFrameMixin",
+    "ClientWorldSkyMixin", "DimensionEffectsMixin", "FogColorMixin", "SkyRenderingMixin", "ShaderSkyMixin", "CloudRendererMixin", "SpecialModelTypesAccessor", "InGameHudMixin", "WorldRendererOutlineMixin", "HeldItemRendererMixin", "ArmorFeatureMixin", "EquipmentRendererMixin", "LivingEntitySwingMixin", "PlayerCapeMixin", "CapeFeatureMixin", "MinecraftClientMixin", "WorldRendererFxMixin", "LivingEntityRendererInvoker", "PlayerEntityRendererMixin", "MenuScreenMixin", "MenuButtonMixin", "LoadingScreenMixin",
     "SplashOverlayInvoker", "WorldLoadingScreenMixin", "TitleScreenMixin", "WindowHintsMixin", "MenuFpsMixin", "MessageScreenMixin", "ProgressScreenMixin", "GameMenuScreenMixin", "GlyphAtlasMixin", "LevelPropertiesAccessor", "WorldShotMixin", "StageCameraMixin", "StageFovMixin", "StageViewMixin", "TitleStageMixin", "StageServerViewMixin", "IntegratedServerAccessor", "PlayerListHudMixin"],
   "injectors": {
     "defaultRequire": 1

@@ -23,7 +23,7 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 /**
- * Item designs (OBI Premium): end crystals, totems, obsidian and many more in your own style and colours, one
+ * Item designs: end crystals, totems, obsidian and many more in your own style and colours, one
  * design per item. They are painted here from the game's own textures and put into the OBI-Designs resource
  * pack, so only you see them. The launcher and this menu share config/obi-cosmetics/items.json.
  */
@@ -131,10 +131,13 @@ final class ItemDesigns {
     // ------------------------------------------------------------------ what you chose
 
     private static final Map<String, Design> chosen = new LinkedHashMap<>();
-    /** The launcher says Premium is active. */
-    private static boolean launcher;
     private static boolean dirty, wrote;
-    static boolean test;
+    /** Changed, but the game still shows the look before. */
+    private static final java.util.Set<String> waiting = new java.util.HashSet<>();
+
+    static boolean waits(Slot s) {
+        return waiting.contains(s.id());
+    }
 
     private static Path cfg(String n) {
         return FabricLoader.getInstance().getConfigDir().resolve("obi-cosmetics").resolve(n);
@@ -142,37 +145,6 @@ final class ItemDesigns {
 
     private static Path pack() {
         return FabricLoader.getInstance().getGameDir().resolve("resourcepacks").resolve("OBI-Designs");
-    }
-
-    /** Item designs belong to OBI Premium: told by the launcher, or by your account in the game. */
-    static boolean allowed() {
-        return test || launcher || ObiShop.premium || !ObiShop.known && seen();
-    }
-
-    /** Premium of the account was active within the last week (the shop needs a moment after the start). */
-    private static Boolean seen;
-
-    private static boolean seen() {
-        if (seen == null) {
-            try {
-                seen = System.currentTimeMillis() - Long.parseLong(Files.readString(cfg("premium-seen")).trim()) < 7L * 86_400_000L;
-            } catch (Exception e) {
-                seen = false;
-            }
-        }
-        return seen;
-    }
-
-    /** The shop knows your account now. */
-    static void premium(boolean on) {
-        try {
-            Files.createDirectories(cfg("premium-seen").getParent());
-            if (on) Files.writeString(cfg("premium-seen"), "" + System.currentTimeMillis());
-            else Files.deleteIfExists(cfg("premium-seen"));
-        } catch (Exception e) {
-            OnyxCosmetics.LOG.warn("OBI: premium note: {}", e.toString());
-        }
-        seen = on;
     }
 
     static Design of(String slot) {
@@ -215,7 +187,6 @@ final class ItemDesigns {
         chosen.clear();
         try {
             JsonObject o = JsonParser.parseString(Files.readString(cfg("items.json"))).getAsJsonObject();
-            launcher = o.has("premium") && o.get("premium").getAsBoolean();
             JsonObject items = o.getAsJsonObject("items");
             for (Slot s : SLOTS) {
                 Design d = items.has(s.id()) && items.get(s.id()).isJsonObject() ? parse(items.getAsJsonObject(s.id()), s) : null;
@@ -225,21 +196,20 @@ final class ItemDesigns {
             // nothing chosen yet
         }
         if (!Files.isDirectory(pack()) && chosen.isEmpty()) return;
-        for (Slot s : SLOTS) write(s, allowed() ? chosen.get(s.id()) : null);
+        for (Slot s : SLOTS) write(s, chosen.get(s.id()));
         if (wrote) enable(FabricLoader.getInstance().getGameDir().resolve("options.txt"));
     }
 
     /** Uses a design (null: the Minecraft look). The textures load once the menu is closed. */
-    static boolean choose(Slot s, Design d) {
-        if (d != null && !allowed()) return false;
-        if (Objects.equals(chosen.get(s.id()), d)) return true;
+    static void choose(Slot s, Design d) {
+        if (Objects.equals(chosen.get(s.id()), d)) return;
         if (d == null) chosen.remove(s.id());
         else chosen.put(s.id(), d);
         write(s, d);
+        waiting.add(s.id());
         save();
         ObiHome.choice("item." + s.id(), d == null ? "none" : d.text());
         dirty = true;
-        return true;
     }
 
     private static void save() {
@@ -268,7 +238,6 @@ final class ItemDesigns {
         JsonObject o = new JsonObject();
         o.addProperty("version", 1);
         o.add("items", items);
-        o.addProperty("premium", launcher);
         try {
             Files.createDirectories(cfg("items.json").getParent());
             Files.writeString(cfg("items.json"), o.toString());
@@ -282,6 +251,7 @@ final class ItemDesigns {
         Minecraft mc = Minecraft.getInstance();
         if (!dirty || mc.screen instanceof ObiMenu || mc.getOverlay() != null) return;
         dirty = false;
+        waiting.clear();
         var packs = mc.getResourcePackRepository();
         packs.reload();
         String id = "file/OBI-Designs";
@@ -297,8 +267,28 @@ final class ItemDesigns {
 
     // ------------------------------------------------------------------ painting into the pack
 
+    /** Textures Minecraft keeps elsewhere in some versions; what you chose is saved under the first name everywhere. */
+    private static final Map<String, String> MOVED = Map.of(
+        "entity/shield_base", "entity/shield/shield_base",
+        "entity/shield_base_nopattern", "entity/shield/shield_base_nopattern",
+        "entity/trident", "entity/trident/trident",
+        "entity/equipment/wings/elytra", "entity/elytra",
+        "entity/equipment/humanoid/diamond", "models/armor/diamond_layer_1",
+        "entity/equipment/humanoid_leggings/diamond", "models/armor/diamond_layer_2",
+        "entity/equipment/humanoid/netherite", "models/armor/netherite_layer_1",
+        "entity/equipment/humanoid_leggings/netherite", "models/armor/netherite_layer_2");
+    private static final Map<String, String> FILES = new HashMap<>();
+
+    /** Where this Minecraft version keeps a texture. */
+    private static String file(String path) {
+        return FILES.computeIfAbsent(path, p -> {
+            String to = MOVED.get(p);
+            return to != null && Minecraft.class.getResource("/assets/minecraft/textures/" + p + ".png") == null ? to : p;
+        });
+    }
+
     private static ItemPaint.Img texture(String path) {
-        try (InputStream in = Minecraft.class.getResourceAsStream("/assets/minecraft/textures/" + path + ".png")) {
+        try (InputStream in = Minecraft.class.getResourceAsStream("/assets/minecraft/textures/" + file(path) + ".png")) {
             if (in == null) return null;
             try (NativeImage n = NativeImage.read(in)) {
                 int w = n.getWidth(), h = n.getHeight();
@@ -331,11 +321,14 @@ final class ItemDesigns {
         return ItemPaint.paint(base, t, d.style(), d.c1(), d.c2(), moving && d.move() && st != null && st.move(), d.style().startsWith("e_") ? EMBLEMS.get(d.style().substring(2)) : null);
     }
 
+    /** The pack version, for 1.21 and everything after it; mods/obi-old/build.gradle puts in the one of older versions. */
+    private static final String FORMAT = "\"pack_format\":34,\"supported_formats\":[34,999],\"min_format\":34,\"max_format\":999";
+
     /** The textures of one item into the pack (null: gone again). */
     private static void write(Slot s, Design d) {
         Path dir = pack().resolve("assets").resolve("minecraft").resolve("textures");
         for (ItemPaint.Tex t : s.tex()) {
-            Path png = dir.resolve(t.path() + ".png"), meta = dir.resolve(t.path() + ".png.mcmeta");
+            Path png = dir.resolve(file(t.path()) + ".png"), meta = dir.resolve(file(t.path()) + ".png.mcmeta");
             try {
                 if (d == null) {
                     Files.deleteIfExists(png);
@@ -366,7 +359,7 @@ final class ItemDesigns {
                     n.writeToFile(png);
                 }
                 if (out.frames() > 1) Files.writeString(meta, "{\"animation\":{\"frametime\":3}}");
-                else try (InputStream in = Minecraft.class.getResourceAsStream("/assets/minecraft/textures/" + t.path() + ".png.mcmeta")) {
+                else try (InputStream in = Minecraft.class.getResourceAsStream("/assets/minecraft/textures/" + file(t.path()) + ".png.mcmeta")) {
                     if (in != null) Files.write(meta, in.readAllBytes());
                     else Files.deleteIfExists(meta);
                 }
@@ -376,8 +369,10 @@ final class ItemDesigns {
             }
         }
         if (d != null) try {
+            // like the launcher writes it (cosmetics.rs, pack_meta): a pack marked for another version is switched off by the game
             Path m = pack().resolve("pack.mcmeta");
-            if (!Files.isRegularFile(m)) Files.writeString(m, "{\"pack\":{\"description\":\"OBI Client designs (generated)\",\"min_format\":75,\"max_format\":75}}");
+            if (!Files.isRegularFile(m) || !Files.readString(m).replaceAll("\\s", "").contains(FORMAT))
+                Files.writeString(m, "{\"pack\":{\"description\":\"OBI Client designs (generated)\"," + FORMAT + "}}");
         } catch (Exception e) {
             OnyxCosmetics.LOG.warn("OBI: pack: {}", e.toString());
         }

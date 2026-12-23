@@ -42,16 +42,35 @@ try {
 // the worlds: one picture at a time
 const worlds = [...document.querySelectorAll("#worlds button")], pics = [...document.querySelectorAll("#world-pics img")];
 const frame = document.querySelector("#world-pics");
-worlds.forEach((b, i) => b.addEventListener("click", () => {
+const tour = document.querySelector("#tour");
+let currentWorld = 0, touring = !calm, inView = false, timer;
+function scheduleWorld() {
+  clearTimeout(timer);
+  tour.textContent = touring ? tr("Diashow pausieren", "Pause slideshow") : tr("Diashow starten", "Start slideshow");
+  if (touring && inView && !document.hidden)
+    timer = setTimeout(() => showWorld((currentWorld + 1) % worlds.length), 5200);
+}
+new IntersectionObserver(([entry]) => {
+  inView = entry.isIntersecting;
+  scheduleWorld();
+}, { threshold: .35 }).observe(frame);
+document.addEventListener("visibilitychange", scheduleWorld);
+tour.onclick = () => { touring = !touring; scheduleWorld(); };
+worlds.forEach((b,i) => b.onclick = () => { touring = false; showWorld(i); });
+function showWorld(i) {
+  currentWorld = i;
+  scheduleWorld();
+  const b = worlds[i];
   const f = frame.getBoundingClientRect(), w = b.getBoundingClientRect();
   frame.style.setProperty("--x", ((w.left + w.width / 2 - f.left) / f.width) * 100 + "%");
   const p = pics[i];
   if (p.dataset.src) { p.src = p.dataset.src; delete p.dataset.src; }
   p.decode().catch(() => {}).then(() => {
+    if (i !== currentWorld) return;
     worlds.forEach((x, k) => x.setAttribute("aria-pressed", String(k === i)));
     pics.forEach((x, k) => { x.classList.toggle("was", x.classList.contains("on") && k !== i); x.classList.toggle("on", k === i); });
   });
-}));
+}
 
 // the shelf of places
 const shelf = document.querySelector("#shelf");
@@ -119,6 +138,6 @@ if (!calm) new IntersectionObserver((e, o) => {
 const reviews = await ask("reviews");
 if (reviews.list?.length) {
   const row = document.querySelector("#reviews");
-  const cards = reviews.list.slice(0, 12).map(reviewCard);
+  const cards = reviews.list.filter(r => !/premium/i.test(r.text)).slice(0, 12).map(reviewCard);
   row.replaceChildren(...cards, ...[...row.children].slice(cards.length));
 }

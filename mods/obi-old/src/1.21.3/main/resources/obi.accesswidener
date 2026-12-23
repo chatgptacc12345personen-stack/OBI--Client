@@ -37,3 +37,4 @@ accessible class net/minecraft/client/render/RenderPhase$Cull
 accessible class net/minecraft/client/render/RenderPhase$WriteMaskState
 accessible class net/minecraft/client/render/RenderPhase$Layering
 accessible class net/minecraft/client/render/RenderPhase$Target
+accessible field net/minecraft/client/option/KeyBinding CATEGORY_ORDER_MAP Ljava/util/Map;

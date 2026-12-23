@@ -2,7 +2,7 @@
 // once a minute the bot looks for new members, ended giveaways and new audit log entries. No permanent connection, so
 // it fits the free plan. What it cannot see that way: messages that members edit or delete themselves.
 import { DurableObject } from "cloudflare:workers";
-import { ACTIONS, codeReady, COMMANDS, decided, FAQ, faqMenu, form, giveaway, OG, PARTNER_DAYS, PARTNERS, SELF_ROLES, STEPS, ticketIntro, VIOLET } from "./texts.mjs";
+import { ACTIONS, codeReady, COMMANDS, decided, FAQ, faqMenu, form, giveaway, OG, PARTNER_CREDITS, PARTNER_DAYS, PARTNERS, SELF_ROLES, STEPS, ticketIntro, VIOLET } from "./texts.mjs";
 import { hello, PAGES } from "./pages.mjs";
 import { AGAIN, FLOOD, HOUR, RAID, rules, SAME, SLOW } from "./guard.mjs";
 
@@ -138,6 +138,7 @@ export class Desk extends DurableObject {
       "CREATE TABLE IF NOT EXISTS conf (k TEXT PRIMARY KEY, v TEXT)",
       "CREATE TABLE IF NOT EXISTS member (id TEXT PRIMARY KEY, name TEXT)",
       "CREATE TABLE IF NOT EXISTS ticket (n INTEGER PRIMARY KEY AUTOINCREMENT, user TEXT, kind TEXT, channel TEXT, claimed TEXT, open INTEGER DEFAULT 1, at INTEGER)",
+      "CREATE TABLE IF NOT EXISTS drop26 (slot INTEGER PRIMARY KEY,g INTEGER,code TEXT,uid TEXT)",
       "CREATE TABLE IF NOT EXISTS give (id INTEGER PRIMARY KEY AUTOINCREMENT, channel TEXT, message TEXT, prize TEXT, winners INTEGER, ends INTEGER, done INTEGER DEFAULT 0)",
       "CREATE TABLE IF NOT EXISTS entry (g INTEGER, user TEXT, won INTEGER DEFAULT 0, PRIMARY KEY (g, user))",
       // requests for tokens (kind tiktok) and partners: state open, yes or no; n is the number of the ticket
@@ -216,6 +217,10 @@ export class Desk extends DurableObject {
       return /tiktok|partner/.test(id) ? this.ask(user, id.slice(5), f) : this.openTicket(user, id.slice(5), f);
     }
     if (id.startsWith("pay:") || id.startsWith("partner:")) return this.decide(i, user, id.split(":")[1]);
+    if (id === "drop26") {
+      const row = this.all("SELECT code FROM drop26 WHERE uid=?",user.id)[0];
+      return say(row ? "Dein Code für 1.000 Credits im Ingame-Market: ||"+row.code+"||" : "Für dich liegt kein Gewinncode vor.");
+    }
     if (id === "codes" || (i.type === 2 && i.data.name === "codes")) return this.codes(user);
     if (id === "claim") return this.claim(i, user);
     if (id === "close") return this.close(i, user);
@@ -233,6 +238,7 @@ export class Desk extends DurableObject {
       if (sub.name === "start") return this.start(i.channel_id, o, user);
       const g = this.all(o.number ? "SELECT * FROM give WHERE id = ?" : "SELECT * FROM give WHERE ? = 0 ORDER BY id DESC LIMIT 1", o.number || 0)[0];
       if (!g) return say("This giveaway does not exist.");
+      if (this.all("SELECT 1 FROM drop26 WHERE g=?",g.id).length) return say("Automatic draw only.");
       if (sub.name === "end") { if (g.done) return say("This giveaway has already ended."); await this.finish(g); return say("The giveaway has ended."); }
       if (!g.done) return say("This giveaway is still running.");
       return (await this.pick(g, 1, true)).length ? say("A new winner has been drawn.") : say("There are no more entries.");
@@ -306,7 +312,7 @@ export class Desk extends DurableObject {
     return say("The ticket is closed.");
   }
 
-  // ── Tokens for TikToks, partners ──
+  // ── Credits for TikToks, partners ──
   paid(video) { return this.all("SELECT COALESCE(SUM(tokens), 0) AS t FROM ask WHERE video = ? AND state = 'yes'", video)[0].t; }
   partners() { return this.all("SELECT user, MAX(until) AS until FROM ask WHERE kind = 'partner' AND state = 'yes' GROUP BY user HAVING MAX(until) > ?", Date.now()); }
   async ask(user, kind, f) {
@@ -332,29 +338,29 @@ export class Desk extends DurableObject {
     if (a.state !== "open") return say("This has already been decided.");
     if (a.user === user.id) return say("Someone else has to decide on your own request.");
     const no = what === "0" || what === "no";
-    let text, tokens = 0, days = 0, until = 0;
+    let text, tokens = 0, until = 0;
     if (no) text = `<@${a.user}> Sorry, this was not accepted. The team will tell you why here.`;
     else if (a.kind === "tiktok") {
       const step = STEPS[+what - 1], had = this.paid(a.video);
       if (!step) return say("This reward does not exist.");
       tokens = step[1] - had;
-      if (tokens <= 0) return say(`This video already got ${had} tokens. This reward would not add anything.`);
-      text = `Your TikTok was accepted: **${tokens} tokens**. Press the button to get your code. Only you can see it. Redeem it in game: open Market in the lobby.`;
+      if (tokens <= 0) return say(`This video already got ${had} credits. This reward would not add anything.`);
+      text = `Your TikTok was accepted: **${tokens} credits**. Press the button to get your code. Only you can see it. Redeem it in game: open Market in the lobby.`;
     } else {
       const old = this.partners(), mine = old.find((p) => p.user === a.user);
       if (!mine && old.length >= PARTNERS) return say(`There are already ${PARTNERS} partners.`);
-      days = PARTNER_DAYS;
-      until = Math.max(Date.now(), mine?.until || 0) + days * 864e5;
-      text = "Welcome as an OBI partner! Press the button to get your code for **3 months of Premium**. Only you can see it.";
+      tokens = PARTNER_CREDITS;
+      until = Math.max(Date.now(), mine?.until || 0) + PARTNER_DAYS * 864e5;
+      text = `Welcome as an OBI partner! Press the button to get your code for **${PARTNER_CREDITS} credits**. Only you can see it. Redeem it in game: open Market in the lobby.`;
     }
     // written down before anything is sent, so two clicks never count twice
-    this.sql.exec("UPDATE ask SET state = ?, tokens = ?, days = ?, until = ? WHERE n = ?", no ? "no" : "yes", tokens, days, until, a.n);
+    this.sql.exec("UPDATE ask SET state = ?, tokens = ?, until = ? WHERE n = ?", no ? "no" : "yes", tokens, until, a.n);
     try {
       await this.api("POST", `/channels/${i.channel_id}/messages`, no ? { content: text, allowed_mentions: { users: [a.user] } } : codeReady(a.user, text));
-    } catch (e) { this.sql.exec("UPDATE ask SET state = 'open', tokens = 0, days = 0, until = 0 WHERE n = ?", a.n); throw e; }
+    } catch (e) { this.sql.exec("UPDATE ask SET state = 'open', tokens = 0, until = 0 WHERE n = ?", a.n); throw e; }
     if (i.message?.id) await this.api("PATCH", `/channels/${i.channel_id}/messages/${i.message.id}`, { components: decided() }).catch((e) => console.log(e.message));
     const role = until ? await this.partnerRoles() : true;
-    await this.log(`${a.kind === "tiktok" ? "🎬 TikTok" : "🤝 Partner"} by <@${a.user}> (ticket ${a.n}): ${no ? "declined" : tokens ? `${tokens} tokens` : `accepted until <t:${Math.floor(until / 1000)}:D>`}, decided by <@${user.id}>.`);
+    await this.log(`${a.kind === "tiktok" ? "🎬 TikTok" : "🤝 Partner"} by <@${a.user}> (ticket ${a.n}): ${no ? "declined" : !until ? `${tokens} credits` : `accepted until <t:${Math.floor(until / 1000)}:D>`}, decided by <@${user.id}>.`);
     return say(role ? (no ? "Declined. Please write a short reason." : "Done.") : "Accepted. I cannot give the Partner role yet: in the server settings, drag my role above the Partner role. Then I will give it automatically.");
   }
   /** His own codes, made when he first asks for them. */
@@ -369,7 +375,7 @@ export class Desk extends DurableObject {
         })().finally(() => this.making.delete(a.n)));
         a.code = await this.making.get(a.n);
       }
-      lines.push(`${a.tokens ? `${a.tokens} tokens` : "3 months of Premium"}: \`${a.code}\``);
+      lines.push(`${a.tokens ? `${a.tokens} credits` : "3 months of Premium (from before credits)"}: \`${a.code}\``);
     }
     return say(lines.length ? `**Your codes** (each one works once, so do not share them)\n${lines.join("\n")}\n\nTo redeem: start Minecraft with OBI, open Market in the lobby, connect your account and enter the code. Use /codes to see them again.` : "You do not have any codes yet.");
   }
@@ -421,6 +427,22 @@ export class Desk extends DurableObject {
   }
   async finish(g) {
     this.sql.exec("UPDATE give SET done = 1 WHERE id = ?", g.id); // first, so nobody is drawn twice
+    const prizes=this.all("SELECT * FROM drop26 WHERE g=? ORDER BY slot",g.id);
+    if (prizes.length) {
+      const users=this.entries(g.id).map(e=>e.user);
+      const winners=users.length>=10 ? draw(users,2) : [];
+      winners.forEach((uid,i)=>this.sql.exec("UPDATE drop26 SET uid=? WHERE slot=?",uid,i));
+      const path="/channels/"+g.channel+"/messages";
+      await this.api("PATCH",path+"/"+g.message,giveaway(g,users.length,winners)).catch(()=>this.log("Check giveaway post.").catch(()=>{}));
+      for(const [i,uid] of winners.entries()){
+        try {
+          const dm=await this.api("POST","/users/@me/channels",{recipient_id:uid});
+          await this.api("POST","/channels/"+dm.id+"/messages",{content:"🎉 Du hast 1.000 OBI Credits gewonnen! Dein Code für den Ingame-Market: ||"+prizes[i].code+"||"});
+        } catch { await this.log("DM unavailable for <@"+uid+">. Use prize button.").catch(()=>{}); }
+      }
+      if(winners.length) await this.api("POST",path,{content:"🎉 Glückwunsch "+winners.map(u=>"<@"+u+">").join(" & ")+"! Ihr gewinnt je **1.000 Credits**. Schaut in eure DMs oder ruft euren Code privat über den Button im Giveaway ab.",allowed_mentions:{users:winners}});
+      return;
+    }
     const won = await this.pick(g, g.winners, false);
     await this.api("PATCH", `/channels/${g.channel}/messages/${g.message}`, giveaway(g, this.entries(g.id).length, won)).catch((e) => console.log(e.message));
   }
@@ -629,6 +651,18 @@ export class Desk extends DurableObject {
   }
   async admin(what, b) {
     const G = `/guilds/${this.env.GUILD}`;
+    if (what==="drop26"){
+      const existing=this.all("SELECT give.* FROM give JOIN drop26 ON give.id=drop26.g LIMIT 1")[0];
+      if(existing || !b.codes) return {giveaway:existing||null};
+      if(b.codes.length!==2 || new Set(b.codes).size!==2 || !b.codes.every(c=>/^OBI(-[A-Z0-9]{4}){4}$/.test(c))) throw Error("Invalid prizes");
+      const channel="1582414781174915256", ends=Date.now()+432000000;
+      this.sql.exec("INSERT INTO give(channel,prize,winners,ends) VALUES (?, 'OBI-DROP-202612', 2, ?)",channel,ends);
+      const g=this.all("SELECT * FROM give ORDER BY id DESC LIMIT 1")[0];
+      b.codes.forEach((c,i)=>this.sql.exec("INSERT INTO drop26(slot,g,code) VALUES (?,?,?)",i,g.id,c));
+      const m=await this.api("POST","/channels/"+channel+"/messages",giveaway(g,0));
+      this.sql.exec("UPDATE give SET message=? WHERE id=?",m.id,g.id);
+      return {id:m.id,ends};
+    }
     if (what === "connect") { // after the token is set: name, commands, where Discord sends clicks, right to see the member list and (for saved tickets) message texts
       if (!/^https:\/\/obi-discord\.[a-z0-9-]+\.workers\.dev\/discord$/.test(b.url || "")) throw new Error("bad url");
       this.sql.exec("DELETE FROM conf WHERE k IN ('app', 'key')");

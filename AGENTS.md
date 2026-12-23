@@ -1,2 +1,2 @@
-# ONYX development
-Read CLAUDE.md, PROJECT_STATUS.md and docs/PROGRESS.md before major changes. Work only on Foundation 0.0.1. No cheats, fake features, foreign OAuth IDs, telemetry, or paid services. Keep authentication secrets exclusively in native secure storage. Validate downloaded hashes and paths. Keep UI English and German. Run npm test, npm run build and cargo test for changes in their respective layers. Update docs/PROGRESS.md with actual results and blockers. Preserve the supplied design reference. Never claim Minecraft compatibility without an actual launch test.
+# OBI Client
+Read CLAUDE.md and PROJECT_STATUS.md before major changes; their rules apply to every agent. Record results and blockers in PROJECT_STATUS.md and CHANGELOG.md (docs/archiv is closed). Commit your work on your own branch, never leave it only in a working folder. The website and the servers are uploaded only from the merged state, in the order of docs/UPDATES.md.

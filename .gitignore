@@ -20,3 +20,11 @@ services/social-worker/.wrangler/
 apps/website/site/pics/
 apps/website/site/models/
 apps/website/.wrangler/
+# only on the owner's PC: design ideas, old drafts, video work, tool caches
+Design Ideen für KI/
+/design-preview/
+/launch-trailer/
+/ONYX-Design-Handoff.zip
+/Ablage/
+/.serena/
+/.worktrees/

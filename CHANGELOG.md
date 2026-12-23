@@ -1,5 +1,95 @@
 # Changelog
 
+## 1.0.8 (Mod 1.0.8)
+
+### Launcher: übersichtlicher
+
+- Neu: OBI hält alle Mods aktuell, auch importierte. Vor dem Start holt es für jede Mod die neueste Version, die zu deiner Minecraft-Version passt, und ergänzt Mods, die fehlen. Was nicht passt, wird ausgeschaltet statt das Spiel abstürzen zu lassen. Unter Mods › Installiert siehst du, was sich geändert hat, und kannst es zurücknehmen oder die Automatik ausschalten.
+- Neu: Stürzt Minecraft beim Start ab, sucht OBI die Ursache im Log, behebt sie und startet neu (höchstens dreimal). In klaren Worten steht da, was kaputt war und was OBI geändert hat, jede Änderung mit „Rückgängig“.
+- Behoben: „Automatisch reparieren“ hielt harmlose Warnungen im Log für die Ursache und hätte gesunde Mods ausgeschaltet.
+- Neu: kurze Tour nach dem Anmelden. Kleine Textfelder zeigen direkt an der richtigen Stelle, wo was ist. Ein Mauszeiger zeigt, wo man klickt. Die Sprache wählt man gleich am Anfang. Man kann sie ablehnen, jederzeit beenden und in den Einstellungen wieder starten. Deutsch und Englisch.
+- Einfacher: jeder Bereich im AI Studio hat dieselben drei Schritte: beschreiben oder auswählen, ansehen, „Im Spiel nutzen“. Der Knopf heißt überall gleich und steht direkt unter der Vorschau. Waffen: Animationen und Materialien sind eingeklappt.
+- Einfacher: Welt, Stil und Farbe stehen zusammen auf der Seite „Designs“, ohne Reiter. Die Welt lässt sich weiter auf Home wechseln.
+- Einfacher: eine Profilkarte zeigt nur noch Version und „Bearbeiten“. Bild, Ordner, Duplizieren und Löschen liegen im Bearbeiten-Feld unter „Mehr“. Der Knopf neben dem Profil auf Home öffnet es direkt.
+- Einfacher: Einstellungen in zwei Kästen, Seltenes unter „Erweitert“. Die Sprache wechselt man unten links oder dort.
+- Klarer: der Knopf unten links heißt „Schlüssel einlösen“, die Credits stehen darunter.
+- Behoben: Datum und Seitenzahl in den Neuigkeiten lagen übereinander, OBI-Meldungen hatten kein Bild.
+- Behoben: der Knopf „Beitreten“ im Chat ragte aus seinem Kasten.
+
+## 1.0.7 (Mod 1.0.7)
+
+Im Spiel geprüft am Windows-PC: 1.15.2, 1.16.5, 1.17.1, 1.18.2, 1.19.2, 1.20.1, 1.20.4, 1.21.1, 1.21.8, 1.21.11, 26.1.2 und 26.4 (1.21.11 und 26.4 auch mit Sodium und Iris). Die übrigen Versionen sind gebaut, aber mit diesem Stand nicht einzeln gestartet.
+
+### Launcher und OBI-Designs
+
+- Einfacher: AI Studio hat sieben klare Bereiche (Waffen, Items, Himmel, Skin, Umhang, Fadenkreuz, Grafik & FPS) mit einem Satz dazu, drei Beispielen und einer Vorschau. Seltene Optionen stecken in „Mehr Einstellungen“.
+- Einfacher: im Launcher gibt es jede Funktion nur noch an einer Stelle. Items und Skin liegen im AI Studio, Designs hat die Reiter Welt, Stil und Farbe (mit eigener Farbe), die Einstellungen sind kürzer.
+- Schneller: das AI Studio lädt erst, wenn man es öffnet. Alter, nicht mehr erreichbarer Code ist entfernt.
+- Behoben (vor 1.21): Minecraft hat das Paket mit den OBI-Designs beim Start als „für eine andere Version“ abgeschaltet. Es trägt jetzt die passende Nummer.
+- Behoben (ab 26.1): Schild und Dreizack hatten im Item-Menü kein Bild und bekamen kein Design, weil Minecraft die Texturen verschoben hat.
+- Behoben (vor 1.21.2): Elytren und Rüstung bekamen kein Item-Design.
+- Behoben (vor 1.21.2): deine Figur in den OBI-Menüs war nur halb so groß, mit zu großem Kopf.
+- Behoben: Flügel und Krone waren mit einem Shader-Paket unsichtbar.
+- Behoben (Hauptursache): ohne Fabric API im Mods-Ordner (zum Beispiel nur Sodium und Iris, oder ein Vanilla-Profil, das der Launcher für OBI mit Fabric startet) hat Minecraft die eigenen Dateien der OBI-Mod nie geladen: Schriften, Symbole, Shader. Jede OBI-Schrift wurde zu Pünktchen (gemeldet in 26.4.1). Fabric Loader allein lädt keine Mod-Dateien, das macht Fabrics Ressourcen-Lader. Den trägt die OBI-Mod jetzt in jeder Version selbst in sich (fabric-api-base und fabric-resource-loader, passend zur Version); eine neuere Fabric API im Mods-Ordner ersetzt ihn. Im Spieltest ohne Fabric API nachgestellt (1.16.5: Text nur Pünktchen) und mit dem Fix in allen Versionen von 1.15.2 bis 26.4 ohne Fabric API gestartet.
+- Geändert: der zweite Himmel-Durchgang für Shader-Pakete ist wieder aus; mit Shader-Paket zeigt das Paket seinen eigenen Himmel.
+- Neu: OBI-Designs auch in Minecraft 1.15, 1.15.1, 1.15.2, 1.16, 1.16.1, 1.16.2, 1.16.3, 1.16.4, 1.16.5, 1.17, 1.17.1, 1.18, 1.18.1, 1.18.2, 1.19, 1.19.1, 1.19.2, 1.19.3, 1.19.4, 1.20, 1.20.1, 1.20.2, 1.20.3, 1.20.4, 1.20.6, 1.21, 1.21.1, 1.21.3, 1.21.4 und 1.21.5.
+- Behoben (1.21.3 bis 1.21.5): die Waffe im Loadout-Kasten stand nicht in der Mitte.
+- Behoben (1.21.4): Teile der Waffe im Loadout-Kasten wurden von der 3D-Szene dahinter abgeschnitten.
+- Behoben: ohne Fabric API konnten die OBI-Menüs und die breite Blockumrandung abstürzen. Die Mod braucht jetzt in jeder Version wirklich nur Fabric Loader.
+
+### OBI-Menü und Spiel
+
+- Behoben (1.15 bis 1.15.2): Das Spiel startet mit dem OBI-Mod wieder.
+- Behoben (1.15 bis 1.19.3): Flügel scheinen nicht mehr durch den Körper.
+- Behoben (1.20.2 bis 1.21.5): Das OBI-Pausenmenü ist wieder scharf. Weltname, Figur und Leistungskasten waren unscharf oder abgedunkelt.
+- Behoben (1.21 bis 1.21.8): Die Tasten von OBI (rechte Umschalttaste, C) nehmen keiner anderen Belegung mehr die Taste weg. Vorher konnte zum Beispiel Schleichen auf derselben Taste ausfallen.
+- Behoben (1.21 bis 1.21.5): Bei großen Items im Inventar bleiben Anzahl und Haltbarkeit sichtbar.
+- Behoben (26.3 und 26.4): In die Textfelder der OBI-Lobby (Code einlösen, Freund hinzufügen, Suche im Outfit) kann man wieder Buchstaben tippen. Gebaut, mit echter Tastatur noch nicht geprüft.
+- Neu in 1.21.1, 1.21.3, 1.21.4, 1.21.5, 1.21.8 und 1.21.10: das OBI-Menü aus lila Glas mit allen sechs Seiten, „Rüstung & Hand“, „Item-Größe“, „Zoom“, „Item-Schutz“ und den änderbaren Tasten, gleich wie in 1.21.11. Alles, was unten mit „nur 1.21.11“ zum OBI-Menü steht, gilt damit auch dort. Diese Versionen schreiben den Himmel des Launchers ebenfalls nicht mehr. 1.19.4 und älter behalten vorerst das alte Menü.
+- Neu in 1.20.1, 1.20.2, 1.20.4 und 1.20.6: dasselbe OBI-Menü aus lila Glas mit denselben Funktionen und Tasten. Alle vier sind im Spiel gestartet. Auch hier schreibt das Spiel den Himmel des Launchers nicht mehr.
+- Behoben (1.20.1 bis 1.20.6): die OBI-Shader haben Minecrafts Mischart verstellt; dadurch konnten Items mit Glanz und der Bildrand zu dunkel werden.
+- Behoben (1.21.4): Flache Items in den OBI-Seiten waren gespiegelt.
+- Neu in 26.1 bis 26.4: das OBI-Menü aus lila Glas mit allen sechs Seiten, Einstellungen und änderbaren Tasten, gleich wie in 1.21.11. Alles, was unten mit „nur 1.21.11“ zum OBI-Menü steht, gilt damit auch dort. Die feste Zoom-Taste C ist dort jetzt eine normale Taste unter Tastenbelegung, „OBI Client“.
+- Neu im OBI-Menü (die Karten gibt es ab 1.20.1, 1.19.4 und älter zeigen sie noch nicht):
+  - „Rüstung & Hand“: eigene Schalter für Helm, Brustplatte, Hose, Schuhe und Elytra.
+  - „Item-Größe“: Items in der Hand, auf dem Boden und im Inventar von 25 bis 200 %, je mit Schalter und Zurücksetzen. Standard aus.
+  - „Zoom“: Taste halten zum Heranholen, 1,5- bis 10-fach, mit Mausrad und Vorschau. Standard an, Taste C, änderbar in Minecraft unter Tastenbelegung, „OBI Client“. Ist Zoomify installiert, ruht der OBI-Zoom.
+  - „Item-Schutz“: ausgewählte Items kann man nicht aus Versehen droppen, mit Suche und deinem Inventar zum Anklicken. Standard aus, die Elytra ist vorgemerkt.
+- Neu (nur 1.21.11): Seiten „Designs“, „Outfit“ und „Mods“ überarbeitet.
+  - „Designs“: große Kacheln mit dem echten Item, Anzahl je Werkzeug, „Aktiv“ am gewählten Design.
+  - „Outfit“: alle Plätze mit Schalter, in der Mitte du selbst mit Rüstung zum Drehen, rechts die Rüstungsregler. Jeder Platz öffnet seine Teile, mit Filtern „Gehört dir“ und „Zu kaufen“, Sortierung nach Preis und Suche durch alle Plätze. Anprobiertes siehst du auch in der Welt, andere sehen es nicht. „Zufall“ und „Alles ablegen“ lassen sich 5 Sekunden lang rückgängig machen.
+  - „Mods“: breite Kacheln mit Zustand, Filter „Geändert“ und „Änderungen verwerfen“.
+- Behoben (nur 1.21.11): Lange Farbnamen auf der Seite „Items“ sind nicht mehr abgeschnitten. Das Glas bleibt auch vor Nordlicht und türkisem Himmel lila.
+- Behoben (nur 1.21.11): Anprobiertes verschwindet beim Schließen des Menüs von deiner Figur. Die Rückfrage bei selbst gemalten Items gilt nur für dieselbe Auswahl. Die Plätze über den Outfit-Teilen haben jetzt Namen. Optionen und Mod-Liste gibt es auch auf „Items“ und „Himmel“.
+- Behoben (1.21.11 und älter): Ein Doppelklick auf „Kaufen“ kauft nicht mehr sofort.
+- Neu (nur 1.21.11): Seite „Himmel“ als schmale Fläche neben dem echten Himmel. Eigene Himmel und fünf Vorlagen (Polarnacht, Galaxie, Sonnenuntergang, Blutmond, Traum), neun Teile zum An- und Ausschalten, Farben für oben, Mitte, unten und Nordlicht. Alles ist sofort zu sehen, Ziehen neben dem Menü dreht nur den Blick.
+- Neu (nur 1.21.11): Seite „Items“ mit Detailfeld: Stil, 44 Farbpaare, zwei eigene Farben, „Bewegt sich“, „Droppen sperren“ (Item-Schutz für alle Items einer Kachel) und zurück zum Minecraft-Look. Filter „Geschützt“. Selbst gemalte Items ersetzt erst ein zweiter Klick.
+- Geändert (nur 1.21.11): Das Spiel schreibt und löscht den Himmel des Launchers nicht mehr. Deine Wahl im Spiel steht in `sky-ingame.json` und bleibt, bis der Launcher einen neuen Himmel übergibt. Der Launcher zeigt die Wahl aus dem Spiel deshalb nicht mehr als aktiv.
+- Behoben (nur 1.21.11): Gehaltene Rücktaste schließt die Einstellungen nicht mehr. Eine kaputte `itemguard.json` wird als `itemguard.json.broken` aufgehoben. Eine Zahlentaste auf dem Helmplatz wirft bei vollem Inventar keinen geschützten Helm mehr weg. Die Zoom-Vorschau geht auch mit einer Maustaste.
+- Neu (nur 1.21.11): das OBI-Menü aus lila Glas über dem laufenden Spiel, mit sechs Seiten (Funktionen, Items, Himmel, Designs, Outfit, Mods) in einer Leiste. Funktionen sind Kacheln mit echten Items, Schalter, Filtern und Suche (einfach lostippen).
+- Neu (nur 1.21.11): „Rüstung & Hand“ zeigt dich beim Einstellen live im Spiel. Mit der Maus gehst du um dich herum, bei den Handreglern siehst du deine Hand. Danach ist die Kamera wieder wie vorher.
+- Neu (nur 1.21.11): Die Taste für das OBI-Menü kann man in Minecraft ändern: Optionen, Steuerung, Tastenbelegung, Gruppe „OBI Client“. Standard bleibt die rechte Umschalttaste, auch eine Maustaste oder keine Taste geht.
+- Geändert (nur 1.21.11): Bei offenem OBI-Menü sind Leiste, Herzen und Fadenkreuz ausgeblendet, deine F1-Einstellung bleibt.
+- Verbessert (nur 1.21.11): Jedes Symbol im OBI-Menü zeigt jetzt klar seine Funktion (Hebel, Truhe, lila Schwert, lila Jacke, Puzzleteil, Zahnrad und mehr), das Glas ist immer lila, und lange Texte werden nicht mehr abgeschnitten.
+- Behoben: Flügel flatterten wild, wenn man loslief, absprang oder nach oben sah. Garderoben-Flügel zählen ihren Flügelschlag jetzt je Spieler über die Zeit weiter, statt bei jedem Tempowechsel zu springen; Studio-Flügel (ab 1.21.2) nehmen die Laufstärke statt der Kopfneigung. Der Übergang zwischen Boden und Luft ist bei jeder FPS-Zahl gleich schnell, auch neben der Inventar-Vorschau (gilt auch für Umhänge und Schuhe). In allen 25 Versionen gebaut und mit Unit-Tests bei 30 und 240 FPS geprüft, in 1.21.11 und 26.4 im Spiel gemessen, andere Versionen nur gebaut.
+
+### Credits statt Premium
+
+- Geändert: Premium gibt es im Launcher und im Spiel nicht mehr. Alles läuft über Credits (vorher Tokens, 1 zu 1 übernommen).
+- Geändert: alle 236 früheren Premium-Cosmetics kann man für Credits kaufen, 40 bis 600. 157 davon (67 %) kosten höchstens 150, also so viel wie ein ganzer OBI Pass bringt. Kein anderes Cosmetic wurde teurer.
+- Geändert: Item-Designs und alle Regler im AI Studio sind für alle offen.
+- Neu: Credits-Knopf unten links im Launcher mit Guthaben, KI-Preisen, Code einlösen und einem Schalter, ob die KI Credits benutzen darf (aus, bis man ihn einschaltet).
+- Neu: 20 kostenlose KI-Anfragen in 30 Tagen. Danach 10 Credits, mit Websuche 25, mit Bild 40. Klappt eine Anfrage nicht, kommen die Credits zurück. Gezählt wird nur auf dem Server.
+- Geändert: OBI Pass bringt 150 Credits in 30 Tagen. Discord-Partner bekommen 1.500 Credits statt 90 Tage Premium.
+- Wer noch laufendes Premium hat, behält dessen Cosmetics, bis es abläuft.
+
+## Webseite (ohne Update, geht live mit dem Credits-Server)
+
+- Geändert: Premium entfällt auf der Webseite, es gibt nur noch Credits (vorher Tokens). Seite „Premium und Tokens“ heißt jetzt „Credits“: OBI kostenlos mit 20 KI-Anfragen im Monat, KI-Anfrage 10 / mit Websuche 25 / mit Bild 40 Credits, OBI Pass 150 Credits in 30 Tagen. Bisherige Premium-Cosmetics zeigt die Seite mit ihrem Credit-Preis.
+- Neu: Hinweis „Open Source“ mit Link zum Code, Bereich „Offen für alle“, Fragen und Antworten auf der Startseite, Lizenz und Quellcode im Fuß jeder Seite.
+- Geändert: „Malware?“ heißt im Menü „Sicherheit“, 3 statt 12 leere Bewertungsfelder, Download-Knopf und Versionsnummer lesen die aktuelle Version selbst aus obi-releases/latest.json.
+- Neu: .github/workflows/website.yml veröffentlicht die Webseite per GitHub Actions (Secret CLOUDFLARE_API_TOKEN nötig).
+
 ## Discord (Server, kein Update nötig)
 
 - Neu: OBI-Bot (services/discord-worker) mit Willkommen, Tickets, Bug-Reports, FAQ, Giveaways und Logs.
@@ -9,16 +99,6 @@
 - Neu: Schutz vor Raids und Spam (AutoMod, Slowmode, Auszeit, Bann, Bildfilter, Verifizierung).
 - Geändert: die Webseite verlinkt den neuen Discord.
 - Geändert: Premium hat 25 KI-Anfragen pro Schlüssel in zwei Wochen (vorher 300 in 30 Tagen). Websuche und gemaltes Bild zählen je 3. Der Server gilt sofort für alle.
-
-## 1.0.7 (Mod 1.0.7)
-
-- Behoben (Hauptursache): ohne Fabric API im Mods-Ordner (zum Beispiel nur Sodium und Iris, oder ein Vanilla-Profil, das der Launcher für OBI mit Fabric startet) hat Minecraft die eigenen Dateien der OBI-Mod nie geladen: Schriften, Symbole, Shader. Jede OBI-Schrift wurde zu Pünktchen (gemeldet in 26.4.1). Fabric Loader allein lädt keine Mod-Dateien, das macht Fabrics Ressourcen-Lader. Den trägt die OBI-Mod jetzt in jeder Version selbst in sich (fabric-api-base und fabric-resource-loader, passend zur Version); eine neuere Fabric API im Mods-Ordner ersetzt ihn. Im Spieltest ohne Fabric API nachgestellt (1.16.5: Text nur Pünktchen) und mit dem Fix in allen Versionen von 1.15.2 bis 26.4 ohne Fabric API gestartet.
-- Geändert: der zweite Himmel-Durchgang für Shader-Pakete ist wieder aus; mit Shader-Paket zeigt das Paket seinen eigenen Himmel.
-- Neu: OBI-Designs auch in Minecraft 1.15, 1.15.1, 1.15.2, 1.16, 1.16.1, 1.16.2, 1.16.3, 1.16.4, 1.16.5, 1.17, 1.17.1, 1.18, 1.18.1, 1.18.2, 1.19, 1.19.1, 1.19.2, 1.19.3, 1.19.4, 1.20, 1.20.1, 1.20.2, 1.20.3, 1.20.4, 1.20.6, 1.21, 1.21.1, 1.21.3, 1.21.4 und 1.21.5 (im automatischen Spieltest unter Linux gestartet, am echten PC noch nicht).
-- Behoben (1.21.3 bis 1.21.5): die Waffe im Loadout-Kasten stand nicht in der Mitte.
-- Behoben (1.21.4): Teile der Waffe im Loadout-Kasten wurden von der 3D-Szene dahinter abgeschnitten.
-- Behoben: ohne Fabric API konnten die OBI-Menüs und die breite Blockumrandung abstürzen. Die Mod braucht jetzt in jeder Version wirklich nur Fabric Loader.
-- Hinweis: wieder als einmaliger Download ohne automatisches Update, nicht im echten Spiel getestet.
 
 ## 1.0.6 (Mod 1.0.6)
 

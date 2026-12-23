@@ -1,5 +1,6 @@
 package de.onyx.cosmetics.wear;
 
+import de.onyx.cosmetics.fx.WingMotion;
 import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
@@ -23,8 +24,14 @@ public final class Wear {
         }
     }
 
-    /** What moves right now. t in seconds, run 0..1 = how fast he walks, air = in the air or gliding. */
-    public record Now(float t, float run, float air, Matrix4f head, Matrix4f body, Matrix4f armL, Matrix4f armR, Matrix4f legL, Matrix4f legR) {
+    /** What moves right now. t in seconds, run 0..1 = how fast he walks, air = in the air or gliding,
+     *  flap = how far the wings have beaten (radians, {@link WingMotion}). */
+    public record Now(float t, float run, float air, double flap, Matrix4f head, Matrix4f body, Matrix4f armL, Matrix4f armR, Matrix4f legL, Matrix4f legR) {
+        /** Wings beating as they do while standing. */
+        public Now(float t, float run, float air, Matrix4f head, Matrix4f body, Matrix4f armL, Matrix4f armR, Matrix4f legL, Matrix4f legR) {
+            this(t, run, air, t * WingMotion.IDLE, head, body, armL, armR, legL, legR);
+        }
+
         /** Standing still with hanging arms. */
         public Now(float t, float run, float air, Matrix4f head, Matrix4f body) {
             this(t, run, air, head, body, off(5f, 2f), off(-5f, 2f), off(1.9f, 12f), off(-1.9f, 12f));

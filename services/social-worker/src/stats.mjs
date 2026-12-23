@@ -43,7 +43,8 @@ export function sales(sql, now) {
     cents: live.reduce((s, r) => s + r.cents, 0), n: live.length, tests: paid.length - live.length, days, what,
     last: paid.slice(0, 8).map((r) => ({ at: r.at, what: r.what, cents: r.cents, test: test(r) })),
     premium: all("SELECT COUNT(*) AS n FROM acct WHERE until > ? OR (pkey IS NOT NULL AND keyok = 1)", now)[0].n,
-    spent: -(all("SELECT SUM(tokens) AS n FROM ledger WHERE tokens < 0")[0].n ?? 0),
+    // without refunds of payments; what the AI Studio gave back counts against it
+    spent: -(all("SELECT SUM(tokens) AS n FROM ledger WHERE what LIKE 'buy %' OR what IN ('ai', 'ai back')")[0].n ?? 0),
     played, reviews: { n: review.n, stars: review.stars ?? 0 },
   };
 }

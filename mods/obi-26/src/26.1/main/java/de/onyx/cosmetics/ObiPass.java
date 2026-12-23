@@ -19,7 +19,7 @@ final class ObiPass {
             if (ObiSocial.signedIn()) add.accept(new Tap(x + 40, y + 396, 300, 58, ObiShop.busy ? "…" : ObiShop.on ? Ui.tr("Nochmal versuchen", "Try again") : Ui.tr("Konto verbinden", "Connect account"), motion, ObiMarket.primary(), ObiShop::connect));
             return;
         }
-        add.accept(new Tap(x + 21, y + h - 128, 338, 48, Ui.tr("Tokens ausgeben", "Spend tokens"), motion, ObiMarket.primary(), market));
+        add.accept(new Tap(x + 21, y + h - 128, 338, 48, Ui.tr("Credits ausgeben", "Spend credits"), motion, ObiMarket.primary(), market));
     }
 
     private static void bar(GuiGraphicsExtractor g, float x, float y, float w, float h, float part, float a) {
@@ -50,8 +50,8 @@ final class ObiPass {
             Kit.icon(g, "star", x + 190, y + 120, 64, Kit.al(hi, a));
             Kit.textC(g, Ui.d(Ui.tr("Spielen lohnt sich", "Playing pays off")), x + 190, y + 190, 19, Kit.al(INK, a));
             lines(g, ObiSocial.signedIn()
-                ? Ui.tr("Sammle Punkte durch Spielzeit und Aufgaben. Jedes Level bringt dir Tokens. Dafür meldet sich OBI mit deinem Minecraft-Namen am OBI-Server an und zählt dort deine Spielminuten.",
-                    "Collect points by playing and with tasks. Every level gives you tokens. For this, OBI signs in to the OBI server with your Minecraft name and counts your minutes there.")
+                ? Ui.tr("Sammle Punkte durch Spielzeit und Aufgaben. Jedes Level bringt dir Credits. Dafür meldet sich OBI mit deinem Minecraft-Namen am OBI-Server an und zählt dort deine Spielminuten.",
+                    "Collect points by playing and with tasks. Every level gives you credits. For this, OBI signs in to the OBI server with your Minecraft name and counts your minutes there.")
                 : Ui.tr("Den Pass gibt es nur, wenn du mit deinem Microsoft-Konto angemeldet bist.", "The pass needs you to be signed in with your Microsoft account."), x + 190, y + 226, 14, DIM, a);
             Kit.textC(g, Ui.t(ObiShop.saying()), x + 190, y + 486, 13.5f, Kit.al(0xFFFF9D9D, a));
             return;
@@ -101,7 +101,7 @@ final class ObiPass {
         }
         Kit.textC(g, Ui.t(Ui.tr("1 Minute spielen = 1 Punkt, bis " + p.cap() + " am Tag", "1 minute of play = 1 point, up to " + p.cap() + " a day")), x + 190, y + h - 156, 12.5f, Kit.al(ASH, a));
         ObiMarket.coin(g, x + 150 - Kit.width(Ui.b(ObiShop.num(ObiShop.tokens)), 15) / 2f, y + h - 42, 18, a);
-        Kit.text(g, Ui.b(ObiShop.num(ObiShop.tokens) + " Tokens"), x + 168 - Kit.width(Ui.b(ObiShop.num(ObiShop.tokens)), 15) / 2f, y + h - 42, 15, Kit.al(INK, a));
+        Kit.text(g, Ui.b(ObiShop.num(ObiShop.tokens) + " Credits"), x + 168 - Kit.width(Ui.b(ObiShop.num(ObiShop.tokens)), 15) / 2f, y + h - 42, 15, Kit.al(INK, a));
     }
 
     private static void lines(GuiGraphicsExtractor g, String s, float cx, float y, float px, int c, float a) {

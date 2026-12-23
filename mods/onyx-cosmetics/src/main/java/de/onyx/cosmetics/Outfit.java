@@ -2,6 +2,7 @@ package de.onyx.cosmetics;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import de.onyx.cosmetics.fx.WingMotion;
 import de.onyx.cosmetics.wear.Mesh;
 import de.onyx.cosmetics.wear.Raster;
 import de.onyx.cosmetics.wear.Wardrobe;
@@ -92,6 +93,35 @@ public final class Outfit {
         return m.values();
     }
 
+    /** What you wore there last, until the game ends: the switch of a place puts it on again. */
+    static final EnumMap<Wear.Slot, Wear> last = new EnumMap<>(Wear.Slot.class);
+    private static EnumMap<Wear.Slot, Wear> before;
+    private static long beforeUntil;
+
+    /** All of it is about to change: can be taken back for a few seconds. */
+    private static void remember() {
+        last.putAll(worn());
+        before = worn().isEmpty() ? null : new EnumMap<>(worn());
+        beforeUntil = Util.getMeasuringTimeMs() + 5000;
+    }
+
+    /** Game tests: reads the file again, as after a restart. */
+    static void forget() {
+        worn = null;
+    }
+
+    static boolean undoable() {
+        return before != null && Util.getMeasuringTimeMs() < beforeUntil;
+    }
+
+    static void undo() {
+        if (!undoable()) return;
+        stopTrying();
+        worn = before;
+        before = null;
+        save();
+    }
+
     static boolean has(Wear.Slot s) {
         return of(s) != null;
     }
@@ -101,7 +131,9 @@ public final class Outfit {
         MinecraftClient mc = MinecraftClient.getInstance();
         ObiPeers.Peer peer = ObiPeers.of(s);
         if (peer != null) return peer.look.containsKey(Wear.Slot.CAPE);
-        return mc.player != null && s.id == mc.player.getId() && has(Wear.Slot.CAPE) && ObiShop.may(of(Wear.Slot.CAPE));
+        if (mc.player == null || s.id != mc.player.getId()) return false;
+        if (trying != null) for (Wear w : shown()) if (w.slot == Wear.Slot.CAPE) return true;
+        return has(Wear.Slot.CAPE) && ObiShop.may(of(Wear.Slot.CAPE));
     }
 
     /** Puts something on (null = takes it off) and remembers it; what is not yours is only tried on. */
@@ -116,6 +148,11 @@ public final class Outfit {
             return;
         }
         stopTrying();
+        if (s == Wear.Slot.SET) remember();
+        else {
+            before = null;
+            if (worn().containsKey(s)) last.put(s, worn().get(s));
+        }
         if (s == Wear.Slot.SET) {
             worn().clear();
             if (w != null) for (Wear p : w.pieces()) worn().put(p.slot, p);
@@ -126,6 +163,7 @@ public final class Outfit {
 
     static void clear() {
         stopTrying();
+        remember();
         worn().clear();
         save();
     }
@@ -134,6 +172,7 @@ public final class Outfit {
     static void random() {
         Random r = new Random();
         stopTrying();
+        remember();
         worn().clear();
         Wear.Slot behind = new Wear.Slot[]{Wear.Slot.WINGS, Wear.Slot.WINGS, Wear.Slot.CAPE, Wear.Slot.BACK}[r.nextInt(4)];
         for (Wear.Slot s : Wear.Slot.values()) {
@@ -170,6 +209,22 @@ public final class Outfit {
 
     private static RenderLayer layer(boolean glass) {
         return glass ? RenderLayers.entityTranslucentEmissive(WHITE) : RenderLayers.entityCutoutNoCull(WHITE);
+    }
+
+    /** For flat coloured quads (wings, crown) under a shader pack: packs drop the layer without a texture, this one they draw. */
+    static RenderLayer packLayer() {
+        return layer(false);
+    }
+
+    static void packCorner(MatrixStack.Entry e, VertexConsumer vc, float x, float y, float z, int argb) {
+        boolean lit = true;
+        int light = FULL;
+        Vector3f v = new Vector3f();
+        e.transformNormal(0f, -1f, 0f, v);
+        float vx = v.x, vy = v.y, vz = v.z;
+        Matrix4f here = e.getPositionMatrix();
+        here.transformPosition(x, y, z, v);
+        vc.vertex(v.x, v.y, v.z, argb, 0.5f, 0.5f, OverlayTexture.DEFAULT_UV, lit ? FULL : light, vx, vy, vz);
     }
 
     private static float time() {
@@ -240,11 +295,11 @@ public final class Outfit {
         return new Matrix4f(m.peek().getPositionMatrix());
     }
 
-    private static Wear.Now now(PlayerEntityModel m, float run, float air) {
-        return new Wear.Now(time(), run, air, joint(m.head), joint(m.body), joint(m.leftArm), joint(m.rightArm), joint(m.leftLeg), joint(m.rightLeg));
+    private static Wear.Now now(PlayerEntityModel m, float run, float air, double flap) {
+        return new Wear.Now(time(), run, air, flap, joint(m.head), joint(m.body), joint(m.leftArm), joint(m.rightArm), joint(m.leftLeg), joint(m.rightLeg));
     }
 
-    private static float air;
+    private static final WingMotion wings = new WingMotion();
 
     /** On your own player (world, inventory) and on other OBI players near you. */
     static void world(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, PlayerEntityRenderState s, PlayerEntityModel model) {
@@ -252,18 +307,17 @@ public final class Outfit {
         if (mc.player == null || s.invisible || s.spectator) return;
         boolean mine = s.id == mc.player.getId();
         ObiPeers.Peer peer = mine ? null : ObiPeers.of(s);
-        EnumMap<Wear.Slot, Wear> look = mine ? worn() : peer == null ? null : peer.look;
-        if (look == null || look.isEmpty()) return;
-        float flies = s.isGliding || !s.hasVehicle && !(mine ? mc.player : mc.world.getEntityById(s.id)).isOnGround() ? 1f : 0f;
-        float up = mine ? air : peer.air;
-        up += (flies - up) * 0.12f;
-        if (mine) air = up;
-        else peer.air = up;
-        Wear.Now c = now(model, Math.min(1f, s.limbSwingAmplitude), up);
+        // what you try on in the menu is on you as well, for your eyes only
+        Iterable<Wear> look = mine ? trying != null ? shown() : worn().values() : peer == null ? null : peer.look.values();
+        if (look == null || !look.iterator().hasNext()) return;
+        boolean flies = s.isGliding || !s.hasVehicle && !(mine ? mc.player : mc.world.getEntityById(s.id)).isOnGround();
+        WingMotion move = mine ? wings : peer.wings;
+        move.step(Util.getMeasuringTimeMs(), s.limbSwingAmplitude, flies);
+        Wear.Now c = now(model, move.run(), move.air(), move.phase());
         boolean lying = s.isGliding || s.isSwimming || s.usingRiptide || s.sleepingDirection != null || s.deathTime > 0;
         boolean elytra = s.equippedChestStack.isOf(Items.ELYTRA);
-        for (Wear w : look.values()) {
-            if (mine && !ObiShop.may(w)) continue;
+        for (Wear w : look) {
+            if (mine && trying == null && !ObiShop.may(w)) continue;
             boolean ground = w.slot == Wear.Slot.AURA || w.slot == Wear.Slot.PET;
             if (ground && lying || elytra && (w.slot == Wear.Slot.WINGS || w.slot == Wear.Slot.CAPE)) continue;
             matrices.push();
@@ -280,7 +334,7 @@ public final class Outfit {
     public static void figure(PlayerEntityModel m, MatrixStack matrices, VertexConsumerProvider.Immediate out) {
         if (!ObiActor.own(m) || worn().isEmpty() && trying == null) return;
         Iterable<Wear> shown = shown();
-        Wear.Now c = now(m, 0f, 0f);
+        Wear.Now c = now(m, 0f, 0f, Util.getMeasuringTimeMs() / 1000.0 * WingMotion.IDLE);
         for (int g = 0; g < 2; g++) {
             VertexConsumer vc = out.getBuffer(layer(g == 1));
             for (Wear w : shown) w.draw(c, g == 1, new Pen(matrices.peek(), vc, FULL, g == 1, true));
@@ -303,8 +357,13 @@ public final class Outfit {
 
     /** A picture of it for the cards, or null while it is not painted yet (one at a time, so nothing stutters). */
     static ObiImages.Image picture(Wear w) {
+        return picture(w, true);
+    }
+
+    /** paint false: only if it is there already. */
+    static ObiImages.Image picture(Wear w, boolean paint) {
         ObiImages.Image i = PICTURES.get(w);
-        if (i != null) return i;
+        if (i != null || !paint) return i;
         long t = Util.getMeasuringTimeMs();
         if (t - madeAt < 12) return null;
         Matrix4f head = new Matrix4f(), body = new Matrix4f();

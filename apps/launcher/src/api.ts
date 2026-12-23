@@ -211,20 +211,24 @@ export interface AiStatus {
   kinds?: string[];
   /** the server can look at a picture sent with the wish */
   images?: boolean;
-  /** the server can change a picture or paint a new one (OBI Premium) */
+  /** the server can change a picture or paint a new one (costs credits) */
   paints?: boolean;
   model: string;
   error: string;
 }
 export const aiStatus = () =>
   desktop ? invoke<AiStatus>("ai_status") : Promise.resolve(null);
-/** Premium state and free AI requests left (3 per two weeks without Premium). */
-/** plan: free (3 requests / 14 days), premium (25 requests / 14 days), owner (no request limit). left/limit null = no limit. */
-export interface AiQuota { plan?: "free" | "premium" | "owner"; premium: boolean; hasKey: boolean; keyRejected?: boolean; left: number | null; limit?: number | null; free: number; resetsAt: number | null }
+/** What the AI server counts for this player. left/limit null = no limit. premium: a key with its own requests (OBI team, or
+ *  from the time of OBI Premium). credits: his balance, null when the account is not connected. prices: missing on a server
+ *  from before the credits. payOn: the player lets the AI use his credits. */
+export interface AiQuota { plan?: "free" | "premium" | "owner"; premium: boolean; hasKey: boolean; keyRejected?: boolean; left: number | null; limit?: number | null; free: number; resetsAt: number | null; credits?: number | null; prices?: { normal: number; web: number; picture: number }; payOn?: boolean }
 export const aiQuota = () => (desktop ? invoke<AiQuota>("ai_quota") : Promise.resolve(null));
-export const premiumSet = (key: string) => invoke<AiQuota>("premium_set", { key });
+/** The AI may (not) use credits once the free requests are gone. */
+export const aiPaySet = (on: boolean) => invoke<void>("ai_pay_set", { on });
+/** An OBI code (credits: the new balance) or a key (key: it is valid). Empty: forgets the key. */
+export const creditsRedeem = (code: string) => invoke<{ credits: number | null; key: boolean }>("credits_redeem", { code });
 /** Pages of the OBI website the launcher may open in the browser. */
-export type SitePage = "" | "premium.html" | "kauf.html?was=premium" | "updates.html" | "bewertungen.html" | "danke.html?beispiel";
+export type SitePage = "" | "credits.html" | "updates.html" | "bewertungen.html" | "danke.html?beispiel";
 export const SITE = "https://obi-client.obiclient.workers.dev";
 export const openSite = (page: SitePage) => (desktop ? invoke<void>("open_site", { page }) : Promise.resolve(void window.open(`${SITE}/${page}`, "_blank", "noopener")));
 export const aiPlan = (area: string, text: string) =>
@@ -236,9 +240,10 @@ export interface AiSaid { you: string; did: string }
 export interface AiTalk { image: string | null; remembered: boolean; earlier: AiSaid[] }
 export const aiDesign = (kind: AiKind, text: string, current: unknown, talk?: AiTalk) =>
   invoke<unknown>("ai_design", { kind, text, current, talk: talk ?? null });
-/** Changes a picture, or paints a new one without `image`. ratio = width / height of the result. */
-export const aiPicture = (text: string, image: string | null, cutout: boolean, ratio: number) =>
-  invoke<{ image: string }>("ai_picture", { text, image, cutout, ratio });
+/** Changes a picture, or paints a new one without `image`. ratio = width / height of the result.
+ *  part: the paid wish this picture belongs to (the server counts both as one). */
+export const aiPicture = (text: string, image: string | null, cutout: boolean, ratio: number, part: string | null = null) =>
+  invoke<{ image: string }>("ai_picture", { text, image, cutout, ratio, part });
 
 // Studio designs (swords, skies, tools). Desktop: files in the OBI data folder; browser preview: localStorage.
 export interface StoredDesign { id: string; kind: "sword" | "sky" | "tool" | "sound"; name: string; spec: unknown; mc?: unknown; custom?: unknown; updated: number }
@@ -300,18 +305,46 @@ export async function onGameLog(cb: (line: string) => void) {
   return listen<string>("game-log", (e) => cb(e.payload));
 }
 
+/* ---------- Mods kept up to date ---------- */
+export interface ModChange { title: string; file: string; from: string; to: string; reason: string; detail: string }
+export interface ModReport {
+  checkedAt: number; gameVersion: string; loader: string; total: number;
+  updated: ModChange[]; added: ModChange[]; switchedOff: ModChange[]; switchedOn: ModChange[]; kept: ModChange[];
+  unknown: string[]; failed: string[]; backup: string;
+}
+export interface ModUpdateState { lastCheck: number; lastChange: ModReport | null; last: ModReport | null; paused: boolean }
+export const modsUpdateState = (profileId: string) =>
+  desktop ? invoke<ModUpdateState>("mods_update_state", { profileId }) : Promise.resolve(null);
+export const modsUpdate = (profileId: string) => desktop ? invoke<ModReport>("mods_update", { profileId }) : desktopOnly();
+/** The last update back; automatic updates pause until the player updates again. */
+export const modsUpdateUndo = (profileId: string) => desktop ? invoke<void>("mods_update_undo", { profileId }) : desktopOnly();
+/** Fires after every check, also the one before a start. */
+export async function onModsUpdated(cb: (r: ModReport) => void) {
+  if (!desktop) return () => {};
+  return listen<ModReport>("mods-updated", (e) => cb(e.payload));
+}
+export async function onInstallProgress(cb: (p: Progress) => void) {
+  if (!desktop) return () => {};
+  return listen<Progress>("install-progress", (e) => cb(e.payload));
+}
+
 /* ---------- Repair after a crash ---------- */
 export type RepairFix =
-  | { kind: "disableMod"; file: string; name: string }
+  | { kind: "disableMod" | "restoreMod"; file: string; name: string }
   | { kind: "ram"; from: number; to: number }
-  | { kind: "officialJava" };
-export interface RepairFinding { cause: string; evidence: string; fix: RepairFix | null }
-/** Known causes in the last start's output and the newest crash report. */
-export const repairDiagnose = (profileId: string) =>
-  desktop ? invoke<RepairFinding[]>("repair_diagnose", { profileId }) : Promise.resolve([] as RepairFinding[]);
-/** Applies one fix, or takes it back with undo. */
-export const repairApply = (profileId: string, fix: RepairFix, undo = false) =>
-  desktop ? invoke<void>("repair_apply", { profileId, fix, undo }) : desktopOnly();
+  | { kind: "officialJava" | "updateMods" | "undoUpdate" };
+export interface RepairFinding { cause: string; evidence: string; name: string; fix: RepairFix | null }
+export interface RepairRound { cause: string; evidence: string; name: string; fixes: RepairFix[]; report: ModReport | null }
+/** state: "" (nothing yet), working, restarting, fixed, ready, stuck, unknown */
+export interface RepairRun { profileId: string; state: string; rounds: RepairRound[]; left: RepairFinding | null }
+/** Fires on every step of a repair with everything done so far. */
+export async function onRepair(cb: (r: RepairRun) => void) {
+  if (!desktop) return () => {};
+  return listen<RepairRun>("repair", (e) => cb(e.payload));
+}
+/** Repairs the last crash (crashes while starting are repaired without asking). */
+export const repairNow = (profileId: string) => desktop ? invoke<void>("repair_now", { profileId }) : desktopOnly();
+export const repairUndo = (profileId: string, round: number) => desktop ? invoke<void>("repair_undo", { profileId, round }) : desktopOnly();
 
 /* ---------- Import from other launchers ---------- */
 export interface ImportContent { mods: number; resourcepacks: number; shaderpacks: number; options: boolean; servers: boolean; worlds: number; worldsMb: number; skipped: number; own: number }
@@ -331,9 +364,9 @@ export const titleArtSave = (png: Uint8Array, actor?: TitleActor | null) =>
 /** The OBI skin you wear (Skin editor) as PNG bytes, or null. */
 export const skinWorn = (): Promise<{ png: number[]; slim: boolean } | null> =>
   desktop ? invoke<{ png: number[]; slim: boolean } | null>("skin_worn") : Promise.resolve(null);
-/** Item designs: what is chosen, and whether Premium is known to be active (by key or in the game). */
-export const itemsGet = (): Promise<{ items: unknown; premium: boolean }> =>
-  desktop ? invoke("items_get") : Promise.resolve({ items: JSON.parse(localStorage.getItem("obi.items") || "{}"), premium: false });
+/** Item designs: what is chosen. */
+export const itemsGet = (): Promise<{ items: unknown }> =>
+  desktop ? invoke("items_get") : Promise.resolve({ items: JSON.parse(localStorage.getItem("obi.items") || "{}") });
 export const itemsSave = (items: unknown): Promise<void> =>
   desktop ? invoke("items_save", { items }) : Promise.resolve(localStorage.setItem("obi.items", JSON.stringify(items)));
 /** Textures of the installed Minecraft as base64 PNGs, for the pictures. */

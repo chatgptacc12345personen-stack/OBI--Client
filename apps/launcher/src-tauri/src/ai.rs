@@ -49,9 +49,36 @@ fn client_id(app_data: &Path) -> String {
     id
 }
 
-/// OBI Premium key of this player (given out by the OBI team), stored in the OBI data folder. Free
-/// players have a few AI requests per two weeks; with Premium the AI and all manual controls are open.
-fn premium_key(app_data: &Path) -> Option<String> {
+/// How a wish is paid when no free request is left: the player's sign-in at the OBI server and the most one wish may
+/// cost. The server takes the credits; without the player's switch nothing of this is sent.
+#[derive(Default)]
+pub struct Pay {
+    pub account: Option<String>,
+    pub on: bool,
+}
+/// A changed or painted picture, the dearest wish (CREDITS in services/ai-proxy/core.mjs).
+const MOST: u32 = 40;
+impl Pay {
+    fn head(&self, r: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
+        let r = r.header("X-OBI-Pay", if self.on { MOST } else { 0 });
+        match self.account.as_deref().filter(|_| self.on) {
+            Some(a) => r.header("X-OBI-Account", a),
+            None => r,
+        }
+    }
+}
+/// Did the player switch on that the AI may use credits? Off until then.
+pub fn pay_on(app_data: &Path) -> bool {
+    std::fs::read_to_string(app_data.join("ai-credits")).is_ok_and(|s| s.trim() == "on")
+}
+pub fn set_pay(app_data: &Path, on: bool) -> Result<(), String> {
+    std::fs::create_dir_all(app_data).map_err(|e| e.to_string())?;
+    std::fs::write(app_data.join("ai-credits"), if on { "on" } else { "off" }).map_err(|e| e.to_string())
+}
+
+/// A key with its own AI requests (from the OBI team, or from the time of OBI Premium), stored in the OBI data
+/// folder. Nobody needs one: everybody has free requests, and credits after that.
+pub fn saved_key(app_data: &Path) -> Option<String> {
     let s = std::fs::read_to_string(app_data.join("premium-key")).ok()?;
     let s = s.trim().to_string();
     valid_key(&s).then_some(s)
@@ -61,8 +88,8 @@ fn valid_key(s: &str) -> bool {
     (8..=128).contains(&s.len()) && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
-/// Saves (or with an empty text removes) the Premium key.
-pub fn set_premium_key(app_data: &Path, key: &str) -> Result<(), String> {
+/// Saves (or with an empty text removes) the key.
+pub fn set_key(app_data: &Path, key: &str) -> Result<(), String> {
     let f = app_data.join("premium-key");
     let key = key.trim();
     if key.is_empty() {
@@ -70,16 +97,16 @@ pub fn set_premium_key(app_data: &Path, key: &str) -> Result<(), String> {
         return Ok(());
     }
     if !valid_key(key) {
-        return Err("Invalid premium key".into());
+        return Err("bad_code".into());
     }
     std::fs::create_dir_all(app_data).map_err(|e| e.to_string())?;
     std::fs::write(f, key).map_err(|e| e.to_string())
 }
 
-/// Premium state and free requests left, as the AI server counts them.
-pub async fn quota(app_data: &Path) -> Result<serde_json::Value, String> {
-    let mut r = reqwest::Client::new().get(format!("{}/v1/quota", base_url())).timeout(Duration::from_secs(5)).header("X-OBI-Client", client_id(app_data));
-    if let Some(k) = premium_key(app_data) {
+/// Requests left and the credits of the player, as the servers count them.
+pub async fn quota(app_data: &Path, pay: &Pay) -> Result<serde_json::Value, String> {
+    let mut r = pay.head(reqwest::Client::new().get(format!("{}/v1/quota", base_url())).timeout(Duration::from_secs(5)).header("X-OBI-Client", client_id(app_data)));
+    if let Some(k) = saved_key(app_data) {
         r = r.bearer_auth(k);
     }
     let r = r.send().await.map_err(|_| "AI server not reachable".to_string())?;
@@ -87,7 +114,8 @@ pub async fn quota(app_data: &Path) -> Result<serde_json::Value, String> {
         return Err("AI server not reachable".into());
     }
     let mut j: serde_json::Value = r.json().await.map_err(|_| "AI answer was not valid JSON".to_string())?;
-    j["hasKey"] = serde_json::json!(premium_key(app_data).is_some());
+    j["hasKey"] = serde_json::json!(saved_key(app_data).is_some());
+    j["payOn"] = serde_json::json!(pay.on);
     Ok(j)
 }
 
@@ -110,21 +138,22 @@ pub async fn status() -> AiStatus {
     }
 }
 
-async fn post(app_data: &Path, path: &str, body: serde_json::Value) -> Result<serde_json::Value, String> {
+async fn post(app_data: &Path, pay: &Pay, path: &str, body: serde_json::Value) -> Result<serde_json::Value, String> {
     let mut req = reqwest::Client::new()
         .post(format!("{}{path}", base_url()))
         // one web lookup can mean three model calls
         .timeout(Duration::from_secs(120))
         .header("X-OBI-Client", client_id(app_data))
         .json(&body);
-    if let Some(k) = premium_key(app_data) {
+    req = pay.head(req);
+    if let Some(k) = saved_key(app_data) {
         req = req.bearer_auth(k);
     }
     let r = req.send().await.map_err(|_| "AI server not reachable".to_string())?;
     let ok = r.status().is_success();
     let j: serde_json::Value = r.json().await.map_err(|_| "AI answer was not valid JSON".to_string())?;
     if !ok {
-        // "free-used": the free requests of this period are used up (the launcher offers Premium)
+        // "free-used": the free requests of this period are used up (the launcher offers credits)
         return Err(j["code"].as_str().or(j["error"].as_str()).unwrap_or("AI request failed").to_string());
     }
     Ok(j)
@@ -142,13 +171,13 @@ fn check_text_max(text: &str, max: usize) -> Result<(), String> {
 }
 
 /// Ask the planner for ONE proposal. Returns the raw JSON object (validated in the frontend).
-pub async fn plan(app_data: &Path, area: &str, text: &str) -> Result<serde_json::Value, String> {
+pub async fn plan(app_data: &Path, pay: &Pay, area: &str, text: &str) -> Result<serde_json::Value, String> {
     const AREAS: [&str; 6] = ["Client Preset", "HUD", "Skin", "Sky", "Item", "Sound"];
     if !AREAS.contains(&area) {
         return Err("Invalid AI request".into());
     }
     check_text(text)?;
-    post(app_data, "/v1/plan", serde_json::json!({"area": area, "text": text.trim()})).await
+    post(app_data, pay, "/v1/plan", serde_json::json!({"area": area, "text": text.trim()})).await
 }
 
 /// A small picture as data URL (the launcher shrinks it); same limit as MAX_IMAGE in services/ai-proxy/core.mjs.
@@ -177,7 +206,7 @@ fn cut(s: &str, max: usize) -> String {
 }
 
 /// Ask the design builder for a complete design plan (sword, sky, skin or tool).
-pub async fn design(app_data: &Path, kind: &str, text: &str, current: &serde_json::Value, talk: &Talk) -> Result<serde_json::Value, String> {
+pub async fn design(app_data: &Path, pay: &Pay, kind: &str, text: &str, current: &serde_json::Value, talk: &Talk) -> Result<serde_json::Value, String> {
     if !["sword", "sky", "skin", "tool", "crosshair", "cape", "sound", "preset", "effects", "anim", "outline", "items"].contains(&kind) {
         return Err("Invalid AI request".into());
     }
@@ -198,16 +227,17 @@ pub async fn design(app_data: &Path, kind: &str, text: &str, current: &serde_jso
         }
         body["image"] = i.into();
     }
-    post(app_data, "/v1/design", body).await
+    post(app_data, pay, "/v1/design", body).await
 }
 
 /// Change a picture (or, without one, paint a new one). Returns { image: data URL }.
-pub async fn picture(app_data: &Path, text: &str, image: Option<&str>, cutout: bool, ratio: f64) -> Result<serde_json::Value, String> {
+/// part: the paid wish that led to it, so both together cost the price of a picture.
+pub async fn picture(app_data: &Path, pay: &Pay, text: &str, image: Option<&str>, cutout: bool, ratio: f64, part: Option<&str>) -> Result<serde_json::Value, String> {
     check_text_max(text, 700)?;
     if image.is_some_and(|i| !image_ok(i)) || !(ratio.is_finite() && ratio > 0.0) {
         return Err("Invalid AI request".into());
     }
-    post(app_data, "/v1/picture", serde_json::json!({"text": text.trim(), "image": image, "cutout": cutout, "ratio": ratio})).await
+    post(app_data, pay, "/v1/picture", serde_json::json!({"text": text.trim(), "image": image, "cutout": cutout, "ratio": ratio, "part": part})).await
 }
 
 /// Old versions downloaded a local model (about 1.3 GB) into <data>/ai: free that space once.
@@ -234,29 +264,44 @@ mod tests {
     }
 
     #[test]
-    fn premium_key_is_checked_and_removable() {
+    fn key_is_checked_and_removable() {
         let d = tempfile::tempdir().unwrap();
-        assert!(premium_key(d.path()).is_none());
-        assert!(set_premium_key(d.path(), "bad key with spaces").is_err());
-        set_premium_key(d.path(), " obi-PREMIUM_1234 ").unwrap();
-        assert_eq!(premium_key(d.path()).as_deref(), Some("obi-PREMIUM_1234"));
-        set_premium_key(d.path(), "").unwrap();
-        assert!(premium_key(d.path()).is_none());
+        assert!(saved_key(d.path()).is_none());
+        assert!(set_key(d.path(), "bad key with spaces").is_err());
+        set_key(d.path(), " obi-PREMIUM_1234 ").unwrap();
+        assert_eq!(saved_key(d.path()).as_deref(), Some("obi-PREMIUM_1234"));
+        set_key(d.path(), "").unwrap();
+        assert!(saved_key(d.path()).is_none());
+    }
+
+    #[test]
+    fn credits_are_only_used_after_the_switch() {
+        let d = tempfile::tempdir().unwrap();
+        assert!(!pay_on(d.path()));
+        set_pay(d.path(), true).unwrap();
+        assert!(pay_on(d.path()));
+        set_pay(d.path(), false).unwrap();
+        assert!(!pay_on(d.path()));
+        let head = |p: Pay| p.head(reqwest::Client::new().get("https://example.com")).build().unwrap().headers().clone();
+        let off = head(Pay { account: Some("a".into()), on: false });
+        assert!(off["X-OBI-Pay"] == "0" && !off.contains_key("X-OBI-Account"));
+        let on = head(Pay { account: Some("a".into()), on: true });
+        assert!(on["X-OBI-Pay"] == "40" && on["X-OBI-Account"] == "a");
     }
 
     #[test]
     fn rejects_bad_requests_without_network() {
         let d = tempfile::tempdir().unwrap();
         tauri::async_runtime::block_on(async {
-            assert!(design(d.path(), "rocket", "x", &serde_json::json!({}), &Talk::default()).await.is_err());
-            assert!(design(d.path(), "tool", "  ", &serde_json::json!({}), &Talk::default()).await.is_err());
-            assert!(design(d.path(), "items", "x", &serde_json::json!({}), &Talk { image: Some("https://example.com/a.png".into()), ..Talk::default() }).await.is_err());
-            assert!(picture(d.path(), " ", None, true, 1.0).await.is_err());
-            assert!(picture(d.path(), "x", Some("file:///c"), true, 1.0).await.is_err());
-            assert!(picture(d.path(), "x", None, true, f64::NAN).await.is_err());
+            assert!(design(d.path(), &Pay::default(), "rocket", "x", &serde_json::json!({}), &Talk::default()).await.is_err());
+            assert!(design(d.path(), &Pay::default(), "tool", "  ", &serde_json::json!({}), &Talk::default()).await.is_err());
+            assert!(design(d.path(), &Pay::default(), "items", "x", &serde_json::json!({}), &Talk { image: Some("https://example.com/a.png".into()), ..Talk::default() }).await.is_err());
+            assert!(picture(d.path(), &Pay::default(), " ", None, true, 1.0, None).await.is_err());
+            assert!(picture(d.path(), &Pay::default(), "x", Some("file:///c"), true, 1.0, None).await.is_err());
+            assert!(picture(d.path(), &Pay::default(), "x", None, true, f64::NAN, None).await.is_err());
             assert!(image_ok("data:image/jpeg;base64,/9j/4AAQ==") && !image_ok("data:image/svg+xml;base64,AAAA"));
-            assert!(plan(d.path(), "Nope", "x").await.is_err());
-            assert!(plan(d.path(), "HUD", &"a".repeat(501)).await.is_err());
+            assert!(plan(d.path(), &Pay::default(), "Nope", "x").await.is_err());
+            assert!(plan(d.path(), &Pay::default(), "HUD", &"a".repeat(501)).await.is_err());
         });
     }
 

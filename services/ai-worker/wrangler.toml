@@ -12,9 +12,9 @@ OBI_AI_PER_HOUR = "30"
 OBI_AI_PER_DAY = "150"
 OBI_AI_IP_PER_HOUR = "60"
 OBI_AI_IP_PER_DAY = "400"
-# 5 € OpenAI budget per month ≈ 0.18 $ per day; raise it once Premium pays for more
+# 5 € OpenAI budget per month ≈ 0.18 $ per day; raise it once credits pay for more
 OBI_AI_DAILY_USD = "0.18"
-# AI requests per Premium key and 14 days (a web lookup or a painted picture counts as 3)
+# AI requests per key from the time of OBI Premium and 14 days (a web lookup or a painted picture counts as 3)
 OBI_PREMIUM_PER_PERIOD = "25"
 
 [[durable_objects.bindings]]
@@ -25,10 +25,16 @@ class_name = "Guard"
 tag = "v1"
 new_sqlite_classes = ["Guard"]
 
-# knows which bought keys have Premium
+# knows which old Premium keys have not run out
 [[services]]
 binding = "SOCIAL"
 service = "obi-social"
+
+# takes credits for requests after the free ones; obi-social has to be deployed first
+[[services]]
+binding = "CREDITS"
+service = "obi-social"
+entrypoint = "Credits"
 
 # prompt files are bundled as plain text
 [[rules]]

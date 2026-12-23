@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Search, Check, Download, Upload, Puzzle, Trash2, LoaderCircle, Layers, Image, Sun, Package, Gauge, Coffee, Users, Sparkles, ShieldCheck } from "lucide-react";
 import { createProfile } from "../../../../packages/configuration";
 import * as api from "../api";
+import ModUpdates from "./ModUpdates.jsx";
 import { PACKS, CATEGORY_GROUPS, packMod, groupInstalled } from "./modPacks";
 
 const PACK_ICONS = { basic: ShieldCheck, fps: Gauge, chill: Coffee, smp: Users, pretty: Sparkles };
@@ -499,7 +500,7 @@ export default function ModLibrary({ b, t }) {
         {!isPack && <label className="mod-target" title={t("Für dieses Profil", "For this profile")}>
           <Layers size={15} />
           <select aria-label={t("Profil für Mods", "Profile for mods")} value={profile.id} disabled={!!working} onChange={(e) => b.select(e.target.value)}>
-            {b.config.profiles.map((p) => (
+            {b.shown.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name} · {p.version || "–"} · {LOADER_NAMES[p.loader]}
               </option>
@@ -660,6 +661,9 @@ export default function ModLibrary({ b, t }) {
         </>
       )}
 
+      {tab === "installed" && b.desktop && kind === "mod" && installed.length > 0 && ready && (
+        <ModUpdates b={b} t={t} profile={profile} installed={installed} working={working} setWorking={setWorking} onDone={refresh} onTurnOn={toggle} />
+      )}
       {tab === "installed" && b.desktop && (
         <section className="mod-installed">
           {installed.length === 0 ? (

@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
+import de.onyx.cosmetics.fx.WingMotion;
 import de.onyx.cosmetics.wear.Wardrobe;
 import de.onyx.cosmetics.wear.Wear;
 import java.net.URI;
@@ -49,7 +50,7 @@ public final class ObiPeers {
     static final class Peer {
         final EnumMap<Wear.Slot, Wear> look = new EnumMap<>(Wear.Slot.class);
         String role = "", raw = "";
-        float air;
+        WingMotion wings = new WingMotion();
     }
 
     private static final int MAX = 200, FAR = 48;
@@ -298,7 +299,9 @@ public final class ObiPeers {
                 JsonObject x = e.getValue().getAsJsonObject(), look = x.getAsJsonObject("look");
                 Peer p = peers.get(id);
                 if (p == null || !p.raw.equals(look.toString())) {
+                    Peer before = p;
                     p = new Peer();
+                    if (before != null) p.wings = before.wings; // other clothes, the same beat
                     p.raw = look.toString();
                     for (Wear.Slot s : Wear.Slot.values()) {
                         Wear w = s != Wear.Slot.SET && look.has(s.name()) ? Wardrobe.get(s, look.get(s.name()).getAsString()) : null;

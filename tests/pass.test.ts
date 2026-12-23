@@ -15,9 +15,9 @@ function setup() {
 const play = (p: any, from: number, minutes: number, o = {}) => { for (let i = 5; i <= minutes; i += 5) p.beat(A, o, from + i * MIN); };
 
 describe("the OBI Pass", () => {
-  it("gives about three euros a season, never more", () => {
+  it("gives 150 credits a season, as the website says", () => {
     expect(REWARDS).toHaveLength(30);
-    expect(REWARDS.reduce((a: number, b: number) => a + b)).toBe(270);
+    expect(REWARDS.reduce((a: number, b: number) => a + b)).toBe(150);
   });
   it("counts play only as fast as the clock runs, and only two hours a day", () => {
     const { pass } = setup();
@@ -30,16 +30,16 @@ describe("the OBI Pass", () => {
   it("pays a level once, and tasks once", () => {
     const { pass, shop } = setup();
     play(pass, T0, 70, { wear: true }); // 70 + 20 + 10 = level 1
-    expect(shop.state(A, T0).tokens).toBe(5);
+    expect(shop.state(A, T0).tokens).toBe(3);
     play(pass, T0 + 80 * MIN, 5);
     expect(pass.state(A, T0 + 86 * MIN).xp).toBe(105);
-    expect(shop.state(A, T0).tokens).toBe(5);
+    expect(shop.state(A, T0).tokens).toBe(3);
   });
   it("a whole season with three hours a day gives everything, and stops there", () => {
     const { pass, shop } = setup();
     for (let d = 0; d < 26; d++) play(pass, T0 + d * DAY, 180, { wear: true, party: true });
     expect(pass.state(A, T0 + 26 * DAY).xp).toBe(3000);
-    expect(shop.state(A, T0).tokens).toBe(270);
+    expect(shop.state(A, T0).tokens).toBe(150);
   });
   it("starts anew with the next season and the next day", () => {
     const { pass } = setup();

@@ -17,10 +17,9 @@ export class Store {
   all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
 
   product(what) {
-    if (what === "premium") return { tokens: 0, days: 30, cents: this.cat.premiumCents, name: "OBI Premium, 30 Tage" };
     const p = this.cat.packs.find((x) => x.id === what);
     need(p, "not_found");
-    return { tokens: p.tokens, days: 0, cents: p.cents, name: p.tokens + " OBI Tokens" };
+    return { tokens: p.tokens, days: 0, cents: p.cents, name: p.tokens + " OBI Credits" };
   }
 
   /** Starts a payment: where the buyer goes to pay. The claim in the way back is what later opens the key. */
@@ -72,8 +71,8 @@ export class Store {
       "line_items[0][price_data][currency]": "eur",
       "line_items[0][price_data][unit_amount]": String(p.cents),
       "line_items[0][price_data][product_data][name]": p.name,
-      // Stripe tax code (needed for Managed Payments): Premium ends after 30 days, tokens stay.
-      "line_items[0][price_data][product_data][tax_code]": p.days ? "txcd_10201001" : "txcd_10201000",
+      // Stripe tax code (needed for Managed Payments)
+      "line_items[0][price_data][product_data][tax_code]": "txcd_10201000",
       "metadata[what]": what,
       ...(body.embed === true
         ? { ui_mode: "embedded", return_url: `${site}/danke.html?k=${claim}&session={CHECKOUT_SESSION_ID}` }
@@ -81,7 +80,7 @@ export class Store {
     }, claim + (body.embed === true ? "e" : ""));
     const id = o.body?.id ?? "", url = o.body?.url ?? "", secret = o.body?.client_secret ?? "";
     if (!o.ok) console.log("stripe order", o.body?.error?.type, o.body?.error?.code, o.body?.error?.message);
-    need(o.ok && /^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(id) && (body.embed === true ? secret.startsWith(id + "_secret_") : url.startsWith("https://checkout.stripe.com/")), "stripe");
+    need(o.ok && /^cs_live_[A-Za-z0-9]{10,200}$/.test(id) && (body.embed === true ? secret.startsWith(id + "_secret_") : url.startsWith("https://checkout.stripe.com/")), "stripe");
     this.sql.exec("INSERT INTO pay VALUES (?, ?, ?, ?, ?, ?, NULL, ?)", id, await this.hash(claim), what, p.tokens, p.days, p.cents, now);
     return body.embed === true ? { secret } : { url };
   }
@@ -89,14 +88,14 @@ export class Store {
   /** The buyer is back from Stripe: asks Stripe whether it is paid and gives the key, as often as he asks. */
   async finishStripe(stripe, body) {
     const id = String(body.session ?? ""), row = this.all("SELECT * FROM pay WHERE id = ?", id)[0];
-    need(/^cs_/.test(id) && row && row.claim === (await this.hash(String(body.k ?? ""))), "not_found");
+    need(/^cs_live_/.test(id) && row && row.claim === (await this.hash(String(body.k ?? ""))), "not_found");
     const answer = (r) => ({ code: r.code, what: r.what, tokens: r.tokens, days: r.days });
     if (row.code) return answer(row);
     const o = await stripe("GET", `/v1/checkout/sessions/${id}`);
     if (!o.ok) throw new ShopError("stripe");
     if (o.body?.status === "open" || (o.body?.status === "complete" && o.body?.payment_status === "unpaid")) throw new ShopError(o.body?.status === "open" ? "not_paid" : "pending");
-    need(o.body?.id === id && o.body?.payment_status === "paid", "not_paid");
-    need(o.body?.currency === "eur" && o.body?.amount_subtotal === row.cents, "stripe");
+    need(o.body?.id === id && o.body.status === "complete" && o.body.livemode === true && o.body.payment_status === "paid", "not_paid");
+    need(o.body?.currency === "eur" && o.body?.amount_subtotal === row.cents && o.body.amount_total === row.cents && o.body.metadata?.what === row.what, "stripe");
     const code = makeCode(), hash = await this.hash(code);
     const again = this.all("SELECT * FROM pay WHERE id = ?", id)[0];
     if (again.code) return answer(again);

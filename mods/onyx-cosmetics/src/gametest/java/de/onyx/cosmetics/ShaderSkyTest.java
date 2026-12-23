@@ -25,8 +25,10 @@ public class ShaderSkyTest implements FabricClientGameTest {
             Files.createDirectories(cfg.resolve("obi-cosmetics/library"));
             Files.copy(from.resolve("skies.json"), cfg.resolve("obi-cosmetics/library/skies.json"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             int n = 0;
-            for (ObiHome.Sky sky : ObiHome.skies()) {
-                ctx.runOnClient(c -> ObiHome.pickSky(sky));
+            ctx.runOnClient(c -> SkyStore.start());
+            for (SkyStore.Look sky : ctx.computeOnClient(c -> SkyStore.list())) {
+                if (!sky.key().startsWith("sky:")) continue;
+                ctx.runOnClient(c -> SkyStore.pick(sky.key()));
                 ctx.waitTicks(20);
                 ctx.takeScreenshot("shadersky-pick-" + n++);
             }
@@ -55,7 +57,7 @@ public class ShaderSkyTest implements FabricClientGameTest {
                 ctx.runOnClient(c -> SkyConfig.current = null);
                 ctx.waitTicks(20);
                 ctx.takeScreenshot("shadersky-" + name + "-without");
-                ctx.runOnClient(c -> SkyConfig.current = SkyConfig.load(OnyxCosmetics.skyFile()));
+                ctx.runOnClient(c -> SkyStore.apply());
             }
         } catch (java.io.IOException e) {
             throw new RuntimeException(e);

@@ -1,6 +1,6 @@
 // The fixed messages in the channels: a title picture, short sections, buttons. /setup writes them again, so a
 // changed text here reaches the server without a second message. Pictures: apps/website/site/img/discord.
-import { PARTNERS, SELF_ROLES, SITE, STEPS, VIOLET } from "./texts.mjs";
+import { PARTNER_CREDITS, PARTNERS, SELF_ROLES, SITE, STEPS, VIOLET } from "./texts.mjs";
 
 export const INVITE = "https://discord.gg/fTryNxRzvh";
 const num = (n) => n.toLocaleString("en-US");
@@ -35,7 +35,7 @@ export const PAGES = {
     `### 👋 Start here\n${at("rules")} What applies here\n${at("announcements")} Important news\n${at("selfroles")} Choose what you want to be pinged for`,
     `### 💜 All about OBI\n${at("aboutclient")} What OBI can do\n${at("download")} Get OBI\n${at("installationguide")} How to set it up\n${at("clientupdates")} What is new`,
     `### 🌍 Join in\n${at("general")} Just chat\n${at("screenshots")} and ${at("videos")} Show what you build and play\n${at("lookingforteam")} Find people to play with\n${at("suggestions")} Your ideas for OBI`,
-    `### 🎁 For you\n${at("tiktoktokens")} Tokens for your TikToks\n${at("partnershiprequests")} Become a partner\n${at("createticket")} Help from the team`,
+    `### 🎁 For you\n${at("tiktoktokens")} Credits for your TikToks\n${at("partnershiprequests")} Become a partner\n${at("createticket")} Help from the team`,
     ["### 🏅 OG role\nThe first 100 members get it automatically.", "### 🚀 Boost the server\nBoosters get the **Server Booster** role. Your boosts already unlocked our own emojis, stickers and better voice quality.", `### 💌 Invite your friends\n${INVITE}`]),
   selfroles: (at, roles) => card("roles",
     "Press a button to get the role. Press it again to remove it.",
@@ -45,7 +45,7 @@ export const PAGES = {
     "OBI is a free launcher for Minecraft Java that lets you make the game look the way you want.",
     "### ✨ What is inside\n**👕 Cosmetics:** More than 800, from wings to full outfits\n**🌅 Lobby:** Six worlds where your player waits for you\n**🎉 Party:** Bring up to four friends into your singleplayer world\n**⚡ More FPS:** Sodium, Lithium and other mods with one click\n**🎨 AI Studio:** Swords, skies and capes from one sentence\n**📦 Import:** Bring your profiles from other clients",
     "### ✅ What you need\nWindows 10 or 11 and Minecraft Java. The in-game menu, cosmetics and designs are available for **Minecraft 1.21.11**.",
-    ["OBI is free. Premium and tokens are optional.", row(go("Website", SITE, "🌐"), go("Premium", `${SITE}/premium.html`, "👑")), "-# OBI is not an official Minecraft product and is not approved by or associated with Mojang or Microsoft."]),
+    ["OBI is free. You earn credits for cosmetics by playing, or buy them.", row(go("Website", SITE, "🌐"), go("Prices", `${SITE}/premium.html`, "💎")), "-# OBI is not an official Minecraft product and is not approved by or associated with Mojang or Microsoft."]),
   download: (at) => card("download",
     [beside("### 📥 OBI for Windows\nFree, for Windows 10 and 11.", go("Download", SITE))],
     [beside("### 🛡️ Check the file\nSee for yourself that your download is genuine.", go("How to", `${SITE}/malware.html`))],
@@ -68,14 +68,14 @@ export const PAGES = {
     [beside("### ❓ Common questions\nYou get the answer right away, no ticket needed.", press(2, "Open FAQ", "faq", "❓"))],
     "🔒 Only you and the team can see a ticket. When it is closed, the conversation is saved for the team. Never write your password in it.\n-# You can write in English or German."),
   tiktoktokens: () => card("tiktok",
-    "Make a TikTok with OBI and earn tokens for your views.",
-    `### 💰 What you get per TikTok\n${STEPS.map(([v, t], n) => `${["🥉", "🥈", "🥇", "💎"][n]} **${num(t)} tokens** from ${num(v)} views`).join("\n")}\n\nIf your video gets more views later, submit it again and you get the difference.`,
+    "Make a TikTok with OBI and earn credits for your views.",
+    `### 💰 What you get per TikTok\n${STEPS.map(([v, t], n) => `${["🥉", "🥈", "🥇", "💎"][n]} **${num(t)} credits** from ${num(v)} views`).join("\n")}\n\nIf your video gets more views later, submit it again and you get the difference.`,
     "### 📝 How it works\n**1.** Press the button below and send the link to your video.\n**2.** Put the code from your ticket in your TikTok bio for a moment. That shows us it is your account.\n**3.** Upload a screenshot from TikTok Studio with the views to your ticket.\n**4.** The team checks everything, then you pick up your code.",
     "### 📌 Rules\n• The video is public and made by you.\n• OBI is clearly visible.\n• The video is marked as advertising.\n• No cheats and no bought views.",
     [row(press(1, "Submit a video", "ticket:tiktok", "🎬"))]),
   partnershiprequests: () => card("partner",
     "You make videos, stream or run your own server? Become an OBI partner.",
-    "### 🎁 What you get\n🤝 The Partner role\n👑 3 months of OBI Premium for free",
+    `### 🎁 What you get\n🤝 The Partner role\n💎 ${num(PARTNER_CREDITS)} credits`,
     "### 🎬 What you do\nAt least 2 videos, streams or posts with OBI per month, marked as advertising. Your honest opinion is welcome, criticism too.",
     "### ✅ One of these is enough\n• 1,000 followers on TikTok, YouTube or Instagram\n• a video with 5,000 views\n• 250 followers on Twitch\n• a Minecraft or Discord server with 100 members",
     "### 📌 For everyone\n• Your content is about Minecraft and you were active in the last 30 days.\n• You use OBI yourself.\n• No cheats, no bought followers, no hate.",
@@ -86,8 +86,8 @@ export const PAGES = {
   announcements: (at) => card("start",
     "## Welcome to the new official OBI Discord\nEverything happens here from now on: news, help and giveaways.",
     "### 🏅 Become an OG\nThe first 100 members get the **OG** role automatically.",
-    `### 🎬 Tokens for TikToks\nUp to **${num(STEPS.at(-1)[1])} tokens** for one TikTok with OBI. How it works: ${at("tiktoktokens")}`,
-    `### 🤝 Become a partner\nYour own role and 3 months of Premium for free: ${at("partnershiprequests")}`,
+    `### 🎬 Credits for TikToks\nUp to **${num(STEPS.at(-1)[1])} credits** for one TikTok with OBI. How it works: ${at("tiktoktokens")}`,
+    `### 🤝 Become a partner\nYour own role and ${num(PARTNER_CREDITS)} credits: ${at("partnershiprequests")}`,
     `### 🎫 Help from the team\nQuestions and bugs now go into a ticket: ${at("createticket")}`,
     `### 💌 Bring your friends\n${INVITE}`),
 };

@@ -40,8 +40,8 @@ const list = [
   ["en-installation", "lobby-dunes", "50% 45%", "In five steps", "Installation"],
   ["en-updates", "lobby-amethyst", "50% 60%", "New in the client", "Updates"],
   ["en-support", "lobby-ocean", "50% 60%", "We are here to help", "Support"],
-  ["en-tiktok", "party-1", "50% 40%", "Make videos, get tokens", "TikTok tokens"],
-  ["en-partner", "party-2", "50% 40%", "3 months of Premium for free", "Become a partner"],
+  ["en-tiktok", "party-1", "50% 40%", "Make videos, get credits", "TikTok credits"],
+  ["en-partner", "party-2", "50% 40%", "1,500 credits for free", "Become a partner"],
   ["en-partners", "party-3", "50% 40%", "On board", "Our partners"],
   ["en-start", "lobby-golden-hour", "50% 60%", "Here we go", "The new OBI Discord"],
 ];

@@ -1,6 +1,8 @@
-// Tokens, Premium and bought cosmetics, without any network: tested by tests/shop.test.ts, run by the Shop object.
+// Credits ("tokens" in the code) and bought cosmetics, without any network: tested by tests/shop.test.ts, run by the Shop object.
 // sql: exec(query, ...values).toArray(), as in a Durable Object. Every change is one synchronous step, so a double
 // click or a message that arrives twice can never charge or give something twice.
+// OBI Premium is no longer sold (2026-12-22). Days somebody already has still count until they are over: the things that
+// belonged to Premium ("p" in the price list) are his for that time. For everybody they cost credits like all others.
 const DAY = 86_400_000;
 
 export class ShopError extends Error {
@@ -65,9 +67,11 @@ export class Shop {
   }
   owned(id) { return this.all("SELECT item FROM owned WHERE id = ?", id).map((r) => r.item); }
 
+  /** premium and until are for launchers up to 1.0.5; newer ones only look at the credits and what is his. */
   state(id, now) {
-    const a = this.acct(id);
-    return { tokens: a.tokens, premium: this.premium(id, now), until: a.until > now ? a.until : 0, owned: this.owned(id) };
+    const a = this.acct(id), premium = this.premium(id, now), owned = this.owned(id);
+    if (premium) for (const [k, v] of Object.entries(this.cat.items)) if (v[0] === "p" && !owned.includes(k)) owned.push(k);
+    return { tokens: a.tokens, premium, until: a.until > now ? a.until : 0, owned };
   }
 
   /** What buying this costs this player right now, and what he gets. */
@@ -75,16 +79,16 @@ export class Shop {
     const { items, sets, bundle, bundleMin = 0, bundleMax = Infinity } = this.cat, has = new Set(this.owned(id)), prem = this.premium(id, now);
     const pieces = Object.hasOwn(sets, item) ? sets[item] : Object.hasOwn(items, item) ? [item] : null;
     need(pieces, "not_found");
-    if (pieces[0] === item && items[item][0] === "p") throw new ShopError("premium_only");
     const get = pieces.filter((p) => !has.has(p) && items[p][0] !== "f" && !(prem && items[p][0] === "p"));
     const sum = get.reduce((s, p) => s + Number(items[p].slice(1)), 0);
     return { get, price: pieces[0] === item ? sum : Math.min(sum, bundleMax, Math.max(bundleMin, Math.ceil((sum * bundle) / 1000) * 10)) };
   }
 
+  /** price: what the player was shown. When it costs less by now (older game versions carry an older list), he pays less. */
   buy(id, item, price, now) {
     const o = this.offer(id, String(item), now);
     if (!o.get.length) return; // has it already
-    need(price === o.price, "price_changed");
+    need(Number.isSafeInteger(price) && price >= o.price, "price_changed");
     need(this.acct(id).tokens >= o.price, "too_few");
     this.log(id, -o.price, 0, "buy " + item, null, now);
     for (const p of o.get) this.sql.exec("INSERT OR IGNORE INTO owned VALUES (?, ?)", id, p);
@@ -98,6 +102,19 @@ export class Shop {
     const until = days ? Math.max(this.acct(id).until, now) + days * DAY : this.acct(id).until;
     this.sql.exec("UPDATE acct SET tokens = tokens + ?, until = ? WHERE id = ?", tokens, until, id);
     return true;
+  }
+
+  /** The AI Studio takes credits for a request before it does it. ref makes sure that one request is paid once. */
+  spend(id, tokens, ref, now) {
+    need(Number.isSafeInteger(tokens) && tokens > 0 && tokens <= 1000 && /^ai:[0-9a-f-]{36}$/.test(ref), "bad_request");
+    need(this.acct(id).tokens >= tokens, "too_few");
+    return this.log(id, -tokens, 0, "ai", ref, now);
+  }
+  /** Gives this player credits of such a request back, all or a part of them, once. */
+  back(id, ref, tokens, now) {
+    const r = this.all("SELECT id, tokens FROM ledger WHERE ref = ? AND what = 'ai'", ref)[0];
+    need(r?.id === id && Number.isSafeInteger(tokens) && tokens > 0 && tokens <= -r.tokens, "bad_request");
+    return this.log(id, tokens, 0, "ai back", "back:" + ref, now);
   }
 
   /** Payments and corrections by the OBI team. A refund may leave fewer than 0 tokens, so spent money does not come back twice. */
@@ -120,7 +137,7 @@ export class Shop {
     this.log(id, c.tokens, c.days, "code", "code:" + hash, now);
   }
 
-  /** Is this a redeemed Premium code whose player has Premium now? (The AI server asks: bought keys open the AI Studio too.) */
+  /** Is this a redeemed code from the time of OBI Premium that has not run out? (The AI server asks: such keys still work there.) */
   codePremium(hash, now) {
     const c = this.all("SELECT * FROM code WHERE hash = ?", hash)[0];
     return !!c?.usedby && c.days > 0 && this.acct(c.usedby).until > now;

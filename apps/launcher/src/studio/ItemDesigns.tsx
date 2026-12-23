@@ -1,9 +1,8 @@
 // The Items area: every item (end crystal, totem, obsidian, …) gets one look, from the templates or self-made.
-// Part of OBI Premium: everybody may look at everything, only Premium may use it.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Brush, Check, Crown, Dices, Layers, Lock, RotateCcw } from "lucide-react";
+import { Step } from "./More";
+import { Brush, Check, Dices, Layers, RotateCcw } from "lucide-react";
 import * as api from "../api";
-import { usePremium } from "./premium";
 import AiChat, { useAiReady } from "./AiChat";
 import { Attached, cutFigure, cutOf, faceItem, figureItem } from "./picture";
 import { applyAi, cleanChoice, first, forAi, fromOwn, GROUPS, icon, ICON, iconTextures, Img, ItemChoice, ItemDesign, OWN, paint, PALETTES, Slot, SLOTS, stand, styleOf, STYLES, stylesOf, toOwn } from "./itemPaint";
@@ -81,23 +80,19 @@ const same = (a: ItemDesign | null | undefined, b: ItemDesign) => !!a && a.style
 
 export default function ItemDesigns({ t, profileId, aiEnabled = true }: { t: T; profileId?: string; aiEnabled?: boolean }) {
   const de = t("de", "en") === "de";
-  const { premium, setPlanOpen } = usePremium();
   const [choice, setChoice] = useState<ItemChoice>({});
-  const [unlocked, setUnlocked] = useState(false);
   const [tex, setTex] = useState<Textures>({});
   const [group, setGroup] = useState("all");
   const [slot, setSlot] = useState<Slot>(SLOTS[0]);
   const [draft, setDraft] = useState<ItemDesign>({ style: "classic", c1: PALETTES[0].c1, c2: PALETTES[0].c2, move: true });
   const [note, setNote] = useState("");
   const [pixels, setPixels] = useState<Layer[] | null>(null);
-  const free = !premium && !unlocked;
   const aiReady = useAiReady(aiEnabled, "items");
 
   useEffect(() => {
     api.itemsGet().then((r) => {
       const c = cleanChoice(r.items);
       setChoice(c);
-      setUnlocked(r.premium);
       if (c[SLOTS[0].id]) setDraft(c[SLOTS[0].id]);
     }).catch(() => {});
     const want = [...new Set(SLOTS.flatMap((s) => iconTextures(s).map((i) => s.tex[i].path)))];
@@ -106,7 +101,7 @@ export default function ItemDesigns({ t, profileId, aiEnabled = true }: { t: T; 
       for (const [p, b] of Object.entries(raw)) try { out[p] = await decode(b); } catch { /* this one keeps its stand-in */ }
       setTex(out);
     }).catch(() => {});
-  }, [profileId, premium]);
+  }, [profileId]);
 
   const open = (s: Slot) => {
     setSlot(s);
@@ -116,15 +111,14 @@ export default function ItemDesigns({ t, profileId, aiEnabled = true }: { t: T; 
     else if (!stylesOf(s).some((x) => x.id === draft.style)) setDraft({ ...draft, style: "classic" });
   };
   const store = useCallback(async (next: ItemChoice, text: string) => {
-    if (free) return setPlanOpen(true);
     try {
       await api.itemsSave(next);
       setChoice(next);
       setNote(text);
-    } catch (e) {
-      setNote(String(e).includes("premium") ? t("Dafür brauchst du OBI Premium.", "You need OBI Premium for this.") : t("Das konnte nicht gespeichert werden.", "This could not be saved."));
+    } catch {
+      setNote(t("Das konnte nicht gespeichert werden.", "This could not be saved."));
     }
-  }, [free, setPlanOpen, t]);
+  }, [t]);
 
   // the pixel editor starts from your own pixels, else from the Minecraft look of every texture of the item
   const editPixels = async () => {
@@ -169,7 +163,7 @@ export default function ItemDesigns({ t, profileId, aiEnabled = true }: { t: T; 
     for (const s of SLOTS) next[s.id] = { ...wanted, style: stylesOf(s).some((x) => x.id === wanted.style) ? wanted.style : "classic" };
     void store(next, nextStart);
   };
-  // the AI may dress several items at once; without Premium its idea is only shown as a preview
+  // the AI may dress several items at once
   const wish = (_: string, ai: unknown, from?: Attached) => {
     const { next, touched } = applyAi(choice, ai, from && ((v) => {
       const cut = cutOf(v);
@@ -179,7 +173,6 @@ export default function ItemDesigns({ t, profileId, aiEnabled = true }: { t: T; 
     if (!show) return null;
     setSlot(show);
     if (next[show.id]) setDraft(next[show.id]);
-    if (free) return t("Das ist nur die Vorschau. Benutzen geht mit OBI Premium.", "This is only the preview. Using it needs OBI Premium.");
     void store(next, nextStart);
     return t(touched.length === 1 ? "1 Item geändert." : touched.length + " Items geändert.", touched.length === 1 ? "1 item changed." : touched.length + " items changed.");
   };
@@ -190,13 +183,7 @@ export default function ItemDesigns({ t, profileId, aiEnabled = true }: { t: T; 
 
   return (
     <div className="items-area">
-      {free && (
-        <div className="items-locked">
-          <Crown size={18} />
-          <span>{t("Item-Designs gehören zu OBI Premium. Du kannst dir alles ansehen und ausprobieren, benutzen geht mit Premium.", "Item designs are part of OBI Premium. Look at everything and try it out, using it needs Premium.")}</span>
-          <button className="quiet-button" onClick={() => setPlanOpen(true)}>{t("Premium ansehen", "See Premium")}</button>
-        </div>
-      )}
+      <Step n={1}>{t("Item auswählen", "Pick an item")}</Step>
       <div className="tabs" role="tablist" aria-label="Items">
         {[{ id: "all", de: "Alle", en: "All" }, ...GROUPS].map((g) => (
           <button key={g.id} role="tab" aria-selected={group === g.id} className={group === g.id ? "chosen" : ""} onClick={() => setGroup(g.id)}>{name(g)}</button>
@@ -205,9 +192,9 @@ export default function ItemDesigns({ t, profileId, aiEnabled = true }: { t: T; 
       <div className="items-slots">
         {SLOTS.filter((s) => group === "all" || s.group === group).map((s) => (
           <button key={s.id} className={"items-slot" + (s.id === slot.id ? " chosen" : "")} aria-pressed={s.id === slot.id} onClick={() => open(s)}>
-            <ItemIcon slot={s} design={free ? null : choice[s.id] ?? null} tex={tex} />
+            <ItemIcon slot={s} design={choice[s.id] ?? null} tex={tex} />
             <span>{name(s)}</span>
-            {free ? <Lock size={12} className="items-mark" /> : choice[s.id] && <i className="items-mark dot" />}
+            {choice[s.id] && <i className="items-mark dot" />}
           </button>
         ))}
       </div>
@@ -215,7 +202,7 @@ export default function ItemDesigns({ t, profileId, aiEnabled = true }: { t: T; 
         <div className="items-main">
           {(aiReady || !api.desktop) && <section className="items-chat design-chat glass" aria-label={t("KI für Items", "AI for items")}>
             <AiChat t={t} kind="items" aiReady={aiReady} current={() => ({ items: forAi(choice), selected: slot.id })}
-              hello={t("Sag mir, wie deine Items aussehen sollen. Ich kann auch alles auf einmal einkleiden oder aus einem Bild ein Totem machen.", "Tell me how your items should look. I can also dress all of them at once or turn a picture into a totem.")}
+              step={2} title={t("Look beschreiben oder unten auswählen", "Describe the look or pick one below")}
               examples={[["alle PvP-Sachen wie Feuer und Eis", "all PvP items like fire and ice"], ["Obsidian mit rotem Herz", "obsidian with a red heart"], ["mach mein ganzes Spiel galaktisch", "make my whole game galactic"]]}
               placeholder={t("z. B. „Kristall wie Lava“", "e.g. \"crystal like lava\"")} onWish={wish} />
           </section>}
@@ -233,7 +220,7 @@ export default function ItemDesigns({ t, profileId, aiEnabled = true }: { t: T; 
                 <button key={p.id} className={"items-template" + (sel ? " chosen" : "")} aria-pressed={sel} onClick={() => setDraft(d)}>
                   <ItemIcon slot={slot} design={d} tex={tex} />
                   <span>{name(p)}</span>
-                  {free ? <Lock size={12} className="items-mark" /> : used && used.style === d.style && used.c1 === d.c1 && used.c2 === d.c2 && <i className="items-mark dot" />}
+                  {used && used.style === d.style && used.c1 === d.c1 && used.c2 === d.c2 && <i className="items-mark dot" />}
                 </button>
               );
             })}
@@ -244,7 +231,7 @@ export default function ItemDesigns({ t, profileId, aiEnabled = true }: { t: T; 
           <strong>{name(slot)}</strong>
           <small className="muted">{isOwn ? t("Selbst gepixelt", "Your own pixels") : <>{name(style)}, {palette ? name(palette) : t("eigene Farben", "your own colours")}</>}</small>
           <button className="quiet-button" onClick={() => void editPixels()}><Brush size={14} />{t("Selbst pixeln", "Paint pixels")}</button>
-          {slot.group === "weapon" && <small className="muted">{t("Ein 3D-Design aus dem AI Studio hat in der Hand Vorrang.", "A 3D design from the AI Studio comes first in the hand.")}</small>}
+          {slot.group === "weapon" && <small className="muted">{t("Ein 3D-Design aus „Waffen“ hat in der Hand Vorrang.", "A 3D design from \"Weapons\" comes first in the hand.")}</small>}
           {!isOwn && <div className="items-colours">
             {(["c1", "c2"] as const).map((k, i) => (
               <label key={k}>
@@ -259,21 +246,22 @@ export default function ItemDesigns({ t, profileId, aiEnabled = true }: { t: T; 
               <span className={"switch " + (draft.move ? "on" : "")}><i /></span>
             </button>
           )}
-          <button className="primary" disabled={inUse && !free} onClick={() => void store({ ...choice, [slot.id]: wanted }, nextStart)}>
-            {free ? <Lock size={15} /> : <Check size={15} />}
-            {free ? t("Mit Premium benutzen", "Use with Premium") : inUse ? t("Wird benutzt", "In use") : t("Benutzen", "Use it")}
+          <Step n={3}>{t("Ansehen und nutzen", "Look and use")}</Step>
+          <button className="primary" disabled={inUse} onClick={() => void store({ ...choice, [slot.id]: wanted }, nextStart)}>
+            <Check size={15} />
+            {inUse ? t("Im Spiel aktiv", "Active in game") : t("Im Spiel nutzen", "Use in game")}
           </button>
           <div className="items-more">
             <button className="quiet-button" onClick={random}><Dices size={14} />{t("Zufall", "Surprise me")}</button>
-            <button className="quiet-button" onClick={all}>{free ? <Lock size={14} /> : <Layers size={14} />}{t("Für alle Items", "For all items")}</button>
-            {!free && used && (
+            <button className="quiet-button" onClick={all}><Layers size={14} />{t("Für alle Items", "For all items")}</button>
+            {used && (
               <button className="quiet-button" onClick={() => { const n = { ...choice }; delete n[slot.id]; void store(n, t("Dieses Item sieht wieder aus wie in Minecraft.", "This item looks like Minecraft again.")); }}><RotateCcw size={14} />{t("Minecraft-Look", "Minecraft look")}</button>
             )}
-            {!free && Object.keys(choice).length > 1 && (
+            {Object.keys(choice).length > 1 && (
               <button className="quiet-button" onClick={() => void store({}, t("Alle Items sehen wieder aus wie in Minecraft.", "All items look like Minecraft again."))}><RotateCcw size={14} />{t("Alle zurücksetzen", "Reset all")}</button>
             )}
           </div>
-          <small className="muted" role="status">{note || t("Gilt für Minecraft 1.21.6 bis 26.4. Nur du siehst deine Designs.", "For Minecraft 1.21.6 to 26.4. Only you see your designs.")}</small>
+          <small className="muted" role="status">{note || t("Nur du siehst es, ab dem nächsten Spielstart.", "Only you see it, from the next game start.")}</small>
         </aside>
       </div>
       {pixels && <PixelEditor t={t} title={t("Selbst pixeln: ", "Paint pixels: ") + name(slot)} layers={pixels} onClose={() => setPixels(null)} onSave={savePixels} />}

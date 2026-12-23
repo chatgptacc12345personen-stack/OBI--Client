@@ -1,0 +1,16 @@
+{
+    "blend": {
+        "func": "add",
+        "srcrgb": "one",
+        "dstrgb": "zero"
+    },
+    "vertex": "obi_glass_blur",
+    "fragment": "obi_glass_blur_y",
+    "attributes": [],
+    "samplers": [
+        {
+            "name": "InSampler"
+        }
+    ],
+    "uniforms": []
+}

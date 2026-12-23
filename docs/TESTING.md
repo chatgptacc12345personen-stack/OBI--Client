@@ -40,6 +40,6 @@ cargo test --manifest-path services/authentication/Cargo.toml
 cargo test --manifest-path apps/launcher/src-tauri/Cargo.toml
 ```
 
-Native Fensterprüfung/aktueller Build-Pfad: siehe PROGRESS.md. Kein echter Microsoft-Login, Minecraft-Spielstart, Mehrspielertest oder FPS-Benchmark erfolgt. Dafür ist die eigene zugelassene OAuth-App und ein rechtmäßig berechtigtes Konto notwendig. Synthetische Sessions werden ausschließlich in reinen Unit-Tests benutzt, niemals zum Spielstart.
+Native Fensterprüfung/aktueller Build-Pfad: siehe ../PROJECT_STATUS.md. Kein echter Microsoft-Login, Minecraft-Spielstart, Mehrspielertest oder FPS-Benchmark erfolgt. Dafür ist die eigene zugelassene OAuth-App und ein rechtmäßig berechtigtes Konto notwendig. Synthetische Sessions werden ausschließlich in reinen Unit-Tests benutzt, niemals zum Spielstart.
 
 UI-Nachprüfung: 8 Unit- und jetzt 4 Browser-Tests bestanden. Der zusätzliche Test prüft Reduced Motion, gespeicherte Motion-/Blur-Abschaltung sowie den sichtbaren Anmeldeblocker. Die unveränderten Rust-Tests behalten den oben dokumentierten letzten Prüfstand. Screenshots wurden nach Abschalten der Bewegung aufgenommen, damit keine Zwischenbilder der Einblendung bewertet werden.

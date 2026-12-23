@@ -23,6 +23,27 @@ export class Rewards extends WorkerEntrypoint {
   code(tokens, days) { return this.env.SHOP.get(this.env.SHOP.idFromName("main")).reward(tokens, days); }
 }
 
+/** For the AI Worker (service binding only): the credits of a player. token is the one his launcher got when he signed in here. */
+export class Credits extends WorkerEntrypoint {
+  get shop() { return this.env.SHOP.get(this.env.SHOP.idFromName("main")); }
+  who(token) { return /^[0-9a-f]{64}$/.test(token) ? this.env.HUB.get(this.env.HUB.idFromName("main")).who(token) : ""; }
+  /** His credits, or null when nobody is signed in with this token. */
+  async balance(token) {
+    const id = await this.who(token);
+    return id ? this.shop.credits(id) : null;
+  }
+  /** Takes credits for one AI request. false = he has too few or is not signed in. */
+  async spend(token, credits, ref) {
+    const id = await this.who(token);
+    return !!id && this.shop.spend(id, credits, ref);
+  }
+  /** Gives credits of one of his requests back, once. */
+  async back(ref, credits, token) {
+    const id = await this.who(token);
+    return !!id && this.shop.back(id, ref, credits);
+  }
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), hub = env.HUB.get(env.HUB.idFromName("main"));
@@ -217,11 +238,34 @@ export class Hub extends DurableObject {
         if (!this.slow("g" + ip, 3, 3_600_000) && !/bot|crawl|spider|preview/i.test(req.headers.get("user-agent") || "bot")) this.tally.add("download", now);
         return new Response(null, { status: 204 });
       }
-      if (key === "GET /api/stats") {
-        // the private overview: its key only reads these sums and comes from SHOP_ADMIN (scripts/zahlen.ps1)
-        if (this.slow("s" + ip, 30, 60_000)) return json(429, { error: "rate_limited" });
-        if (!this.env.SHOP_ADMIN || (await sha(req.headers.get("x-obi-stats") || "")) !== (await sha(await sha("obi-stats:" + this.env.SHOP_ADMIN)))) return json(401, { error: "unauthorized" });
-        return json(200, await this.stats(now));
+      if (["GET /api/stats","GET /api/orders","GET /api/receipt"].includes(key)) {
+        if (this.slow("s" + ip, 60, 60_000)) return json(429, { error: "rate_limited" });
+        const admin = this.env.SHOP_ADMIN;
+        if (!admin) return json(401, { error: "unauthorized" });
+        const provided = await sha(req.headers.get("x-obi-stats") || "");
+        const matches = async scope => provided === await sha(await sha(scope + ":" + admin));
+        const full = await matches("obi-orders");
+        if (key === "GET /api/stats" && (full || await matches("obi-stats"))) {
+          const data = await this.stats(now);
+          return json(200, { ...data, orders:full, testMode:/^(sk|rk)_test_/.test(this.env.STRIPE_SECRET || "") });
+        }
+        if (!full) return json(401, { error: "unauthorized" });
+        const shop = this.env.SHOP.get(this.env.SHOP.idFromName("main"));
+        if (key === "GET /api/receipt") {
+          const nr = Number(url.searchParams.get("nr"));
+          if (!Number.isSafeInteger(nr) || nr < 1) return json(400, { error:"invalid" });
+          const result = await shop.receipt(nr);
+          return result ? json(200,result) : json(404,{ error:"unavailable" });
+        }
+        const page = Number(url.searchParams.get("page") || 0);
+        const mode = url.searchParams.get("mode") || "all";
+        if (!Number.isInteger(page) || page < 0 || page > 100000 || !["all","live","test","open"].includes(mode))
+          return json(400,{ error:"invalid" });
+        const data = await shop.orders(page,mode);
+        for (const row of data.rows) {
+          if (row.redeemedBy) row.redeemedBy = this.sql.exec("SELECT real FROM name WHERE id = ?",row.redeemedBy).toArray()[0]?.real || row.redeemedBy;
+        }
+        return json(200,data);
       }
       let body = {};
       if (req.method === "POST") {

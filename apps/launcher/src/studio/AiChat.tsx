@@ -8,7 +8,8 @@ import { fixTypos } from "./typos";
 import PictureAttach, { pastePicture, pictureWish, useSeesPictures } from "./PictureAttach";
 import { askAi, usePicture } from "./aiTalk";
 import type { Attached } from "./picture";
-import { aiErrorNote, aiErrorText, QuotaLine, usePremium } from "./premium";
+import { Step } from "./More";
+import { aiErrorNote, aiErrorText, QuotaLine, useCredits } from "./credits";
 
 type T = (de: string, en: string) => string;
 type Msg = { from: "you" | "onyx"; text: string; note?: string; image?: string };
@@ -21,14 +22,14 @@ export function useAiReady(aiEnabled: boolean, kind?: api.AiKind) {
   return api.desktop && aiEnabled && ready;
 }
 
-export default function AiChat({ t, kind, current, hello, examples, placeholder, aiReady, onWish }: {
-  t: T; kind: api.AiKind; current: () => unknown; hello: string; examples: [string, string][]; placeholder: string; aiReady: boolean; onWish: Handle;
+export default function AiChat({ t, kind, current, title, step = 1, examples, placeholder, aiReady, onWish }: {
+  t: T; kind: api.AiKind; current: () => unknown; title?: string; step?: number; examples: [string, string][]; placeholder: string; aiReady: boolean; onWish: Handle;
 }) {
   const de = t("de", "en") === "de";
-  const [msgs, setMsgs] = useState<Msg[]>([{ from: "onyx", text: hello }]);
+  const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const { quota, refresh } = usePremium();
+  const { quota, refresh } = useCredits();
   const sees = useSeesPictures(kind, aiReady);
   const { pic, remembered } = usePicture();
   const [painting, setPainting] = useState(false);
@@ -61,14 +62,15 @@ export default function AiChat({ t, kind, current, hello, examples, placeholder,
 
   return (
     <>
+      <Step n={step}>{title ?? t("Beschreib es oder wähl etwas aus", "Describe it or pick something")}</Step>
       <div className="chat-log" ref={log} aria-live="polite">
         {msgs.map((m, i) => (
           <div key={i} className={"chat-msg " + m.from}>{m.image && <img src={m.image} alt="" />}<span>{m.text}</span>{m.note && <small>{m.note}</small>}</div>
         ))}
         {busy && <div className="chat-msg onyx"><span>{painting ? t("Male das Bild, das dauert etwa 15 Sekunden …", "Painting the picture, this takes about 15 seconds …") : t("Baue …", "Building …")}</span></div>}
-        {msgs.length <= 1 && (
+        {!msgs.length && !busy && (
           <div className="chat-examples">
-            {examples.map(([d, e]) => <button key={d} className="quiet-button" onClick={() => send(de ? d : e)}><Wand2 size={13} />{de ? d : e}</button>)}
+            {examples.slice(0, 3).map(([d, e]) => <button key={d} className="quiet-button" onClick={() => send(de ? d : e)}><Wand2 size={13} />{de ? d : e}</button>)}
           </div>
         )}
       </div>
@@ -77,9 +79,7 @@ export default function AiChat({ t, kind, current, hello, examples, placeholder,
         <input value={input} maxLength={300} onChange={(e) => setInput(e.target.value)} onPaste={sees ? pastePicture : undefined} placeholder={placeholder} />
         <button className="launch" disabled={busy || (!input.trim() && !freshPic)} aria-label={t("Senden", "Send")}><Send size={15} /></button>
       </form>
-      <small className="muted chat-status">
-        {aiReady ? t("OBI-KI · plant, OBI baut", "OBI AI · plans, OBI builds") : !api.desktop ? t("Browser-Vorschau: ohne KI.", "Browser preview: no AI.") : t("KI aus oder nicht erreichbar.", "AI off or not reachable.")}
-      </small>
+      {!aiReady && <small className="muted chat-status">{!api.desktop ? t("Browser-Vorschau: ohne KI.", "Browser preview: no AI.") : t("KI aus oder nicht erreichbar.", "AI off or not reachable.")}</small>}
       <QuotaLine t={t} />
     </>
   );

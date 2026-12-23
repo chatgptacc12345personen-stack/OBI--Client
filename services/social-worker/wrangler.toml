@@ -10,11 +10,11 @@ workers_dev = true
 # the website: where PayPal sends buyers back to
 SITE = "https://obi-client.obiclient.workers.dev"
 PAYPAL_MODE = "live"
-# Gumroad products whose license keys can be redeemed: [{"id": "<product id>", "tokens": 500, "days": 0}, {"id": "…", "tokens": 0, "days": 30}]
+# Gumroad products whose license keys can be redeemed: [{"id": "<product id>", "tokens": 500, "days": 0}]
 GUMROAD_PRODUCTS = "[]"
 # Stripe publishable key: public by design (it is in every checkout page), it only shows the payment form. The secret key
 # is the Cloudflare secret STRIPE_SECRET (scripts/stripe-einrichten.ps1). Test and live keys must match.
-STRIPE_PUBLIC = "pk_test_51Uln332OQcc0w0WFf44OV0jr9FKMYp9ClSUm0rKqXXdCfjtTx8ob6YNGF4spknazBoMe7qhCbpCK4G3YzAxz0r5j002AADul5C"
+# Hosted Stripe Checkout is used unless a matching live STRIPE_PUBLIC binding is provided.
 
 [[durable_objects.bindings]]
 name = "HUB"
@@ -28,7 +28,7 @@ class_name = "Pipe"
 tag = "v1"
 new_sqlite_classes = ["Hub", "Pipe"]
 
-# the shop: tokens, Premium, bought cosmetics. Secret SHOP_ADMIN opens /shop/admin (npx wrangler secret put SHOP_ADMIN)
+# the shop: credits, bought cosmetics. Secret SHOP_ADMIN opens /shop/admin (npx wrangler secret put SHOP_ADMIN)
 [[durable_objects.bindings]]
 name = "SHOP"
 class_name = "ShopObject"
@@ -37,7 +37,7 @@ class_name = "ShopObject"
 tag = "v2"
 new_sqlite_classes = ["ShopObject"]
 
-# asks the AI server whether a Premium key is valid
+# asks the AI server whether an old Premium key is still valid
 [[services]]
 binding = "AI"
 service = "obi-ai"

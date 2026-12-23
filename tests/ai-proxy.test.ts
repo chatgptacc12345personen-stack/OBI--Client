@@ -107,15 +107,16 @@ describe("web lookup", () => {
 });
 
 describe("free AI requests", () => {
-  it("3 per two weeks, then refused until the next period", () => {
+  it("20 per 30 days, then refused until the next period", () => {
     let t = 1_000_000_000_000;
     const q = new Quota(FREE.requests, FREE.periodMs, () => t);
-    expect(FREE.requests).toBe(3);
-    expect([q.take("a"), q.take("a"), q.take("a"), q.take("a")]).toEqual([true, true, true, false]);
+    expect([FREE.requests, FREE.periodMs]).toEqual([20, 30 * 86_400_000]);
+    for (let i = 0; i < 20; i++) expect(q.take("a")).toBe(true);
+    expect(q.take("a")).toBe(false);
     expect(q.left("a")).toBe(0);
-    expect(q.left("b")).toBe(3);
+    expect(q.left("b")).toBe(20);
     t += FREE.periodMs;
-    expect(q.left("a")).toBe(3);
+    expect(q.left("a")).toBe(20);
   });
 });
 
@@ -137,7 +138,7 @@ describe("plans", () => {
     expect(keyLimit("obi-pre-0123456789abcdef", raw)).toEqual({ max: PREMIUM.monthly, periodMs: PREMIUM.periodMs });
     expect(keyLimit("obi-pre-x123456789abcdef@9/0", "obi-pre-x123456789abcdef@9/0").periodMs).toBe(PREMIUM.periodMs);
   });
-  it("gives premium 25 requests in two weeks and makes web lookups count more", () => {
+  it("gives old keys 25 requests in two weeks and makes web lookups count more", () => {
     expect([PREMIUM.monthly, PREMIUM.periodMs]).toEqual([25, 14 * 86_400_000]);
     expect(PREMIUM.lookupWeight).toBeGreaterThan(1);
     expect(monthEnd(0)).toBe(PREMIUM.periodMs);

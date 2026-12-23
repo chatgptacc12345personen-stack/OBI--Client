@@ -120,7 +120,7 @@ public final class SkyDome {
     }
 
     /** Same as gradient() in the launcher preview shader. e = height of the direction (-1..1). */
-    static int gradient(SkyConfig s, float e) {
+    public static int gradient(SkyConfig s, float e) {
         if (e < 0f) return SkyConfig.mix(s.horizon(), s.fog(), smooth(0f, 0.25f, -e));
         int c = SkyConfig.mix(s.horizon(), s.mid(), smooth(0f, 0.28f, e));
         c = SkyConfig.mix(c, s.zenith(), (float) Math.pow(smooth(0.22f, 1f, e), 0.85));
@@ -246,22 +246,41 @@ public final class SkyDome {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.world == null) return;
         if (builtFor != s) {
-            close();
+            // only what is different is built again: colours are changed while the menu is open
+            SkyConfig was = builtFor;
+            dome = free(dome);
             buildDome(s);
-            if (s.milkyway()) {
+            boolean stars = s.milkyway() || s.stars() >= 1f;
+            if (was != null && was.milkyway() != s.milkyway()) {
+                milky = free(milky);
+                dust = free(dust);
+            }
+            if (!stars) field = free(field);
+            if (was != null && (was.nebula() != s.nebula() || was.auroraA() != s.auroraA() || was.auroraB() != s.auroraB())) nebula = free(nebula);
+            if (!s.planets()) planets = free(planets);
+            boolean objects = was == null || !was.objects().equals(s.objects());
+            if (objects) {
+                objBack = free(objBack);
+                objBody = free(objBody);
+                objFront = free(objFront);
+            }
+            boolean cut = was == null || was.figure() == null || s.figure() == null || was.figure().size() != s.figure().size() || !java.util.Arrays.equals(was.figure().px(), s.figure().px());
+            if (cut) figure = free(figure);
+            aurora = free(aurora);
+            if (s.milkyway() && milky == null) {
                 SkyMath.Mesh m = SkyMath.milkyWayMesh(); milkyCount = m.size(); milky = upload("OBI milky way", m);
                 SkyMath.Mesh d = SkyMath.milkyDustMesh(); dustCount = d.size(); dust = upload("OBI milky way dust", d);
             }
-            if (s.milkyway() || s.stars() >= 1f) { SkyMath.Mesh m = SkyMath.starFieldMesh(); fieldCount = m.size(); field = upload("OBI star field", m); }
-            if (s.nebula()) { SkyMath.Mesh m = SkyMath.nebulaMesh(s.auroraA(), s.auroraB()); nebulaCount = m.size(); nebula = upload("OBI nebula", m); }
-            if (s.planets()) { SkyMath.Mesh m = SkyMath.planetsMesh(); planetCount = m.size(); planets = upload("OBI planets", m); }
-            if (!s.objects().isEmpty()) {
+            if (stars && field == null) { SkyMath.Mesh m = SkyMath.starFieldMesh(); fieldCount = m.size(); field = upload("OBI star field", m); }
+            if (s.nebula() && nebula == null) { SkyMath.Mesh m = SkyMath.nebulaMesh(s.auroraA(), s.auroraB()); nebulaCount = m.size(); nebula = upload("OBI nebula", m); }
+            if (s.planets() && planets == null) { SkyMath.Mesh m = SkyMath.planetsMesh(); planetCount = m.size(); planets = upload("OBI planets", m); }
+            if (objects && !s.objects().isEmpty()) {
                 SkyMath.ObjectLayers L = SkyMath.objectsMesh(s.objects());
                 if (L.back().size() > 0) { objBackCount = L.back().size(); objBack = upload("OBI sky objects glow", L.back()); }
                 if (L.body().size() > 0) { objBodyCount = L.body().size(); objBody = upload("OBI sky objects", L.body()); }
                 if (L.front().size() > 0) { objFrontCount = L.front().size(); objFront = upload("OBI sky objects front", L.front()); }
             }
-            if (s.figure() != null) {
+            if (cut && s.figure() != null) {
                 SkyMath.Mesh m = SkyMath.figureMesh(s.figure().w(), s.figure().h(), s.figure().px(), s.figure().size());
                 if (m.size() > 0) { figureCount = m.size(); figure = upload("OBI sky figure", m); }
             }
@@ -347,6 +366,11 @@ public final class SkyDome {
                 draw(matrices.peek(), aurora, auroraCount, new Vector4f(1f, 1f, 1f, Math.min(1f, strength)), "ONYX aurora", true);
             }
         }
+    }
+
+    private static VertexBuffer free(VertexBuffer b) {
+        if (b != null) b.close();
+        return null;
     }
 
     public static void close() {

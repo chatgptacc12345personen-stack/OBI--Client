@@ -3,6 +3,9 @@
   "package": "de.onyx.cosmetics.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "ItemGuardDropMixin", "ItemGuardClickMixin", "ItemGuardCreativeMixin",
+    "ZoomFovMixin", "ZoomMouseMixin", "ZoomToolbarMixin",
+    "ElytraFeatureMixin", "HeadFeatureMixin",
     "EnvironmentAttributeInterpolatorMixin",
     "SkyRenderingMixin", "ShaderSkyMixin",
     "CloudRendererMixin",
@@ -44,7 +47,9 @@
     "PlayerSkinGuiMixin",
     "PlayerListHudMixin",
     "ItemContextMixin",
-    "StageScreenMixin"
+    "StageScreenMixin",
+    "GameOptionsMixin", "MenuHudMixin", "LiveCameraMixin", "LiveHandMixin", "SpecialGuiElementRendererAccessor",
+    "ItemScaleHandMixin", "ItemScaleBodyMixin", "ItemScaleGroundMixin", "ItemScaleSlotMixin", "ItemScaleScreenMixin", "ItemScaleHotbarMixin"
   ],
   "injectors": {
     "defaultRequire": 1

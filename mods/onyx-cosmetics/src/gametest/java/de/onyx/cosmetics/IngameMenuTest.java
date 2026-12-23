@@ -49,14 +49,15 @@ public class IngameMenuTest implements FabricClientGameTest {
         }
     }
 
-    /** Item designs (Premium) and the mods of the profile. */
+    /** Item designs and the mods of the profile. */
     private static void items(ClientGameTestContext ctx, net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext server) {
         ctx.runOnClient(c -> ObiMenu.testPage(4));
         ctx.waitTicks(60);
         ctx.takeScreenshot("items-free");
         ctx.runOnClient(c -> {
-            if (ItemDesigns.choose(ItemDesigns.slot("totem"), new ItemDesigns.Design("neon", 0xff2fd6, 0x00e5ff, true))) throw new AssertionError("item designs need Premium");
-            ItemDesigns.test = true;
+            // everybody may use them, without any account
+            ItemDesigns.choose(ItemDesigns.slot("totem"), new ItemDesigns.Design("neon", 0xff2fd6, 0x00e5ff, true));
+            if (ItemDesigns.of("totem") == null) throw new AssertionError("item designs are free");
             ObiMenu.testItem("crystal");
         });
         ctx.waitTicks(40);
@@ -99,21 +100,34 @@ public class IngameMenuTest implements FabricClientGameTest {
         ctx.takeScreenshot("mods-page");
         ctx.runOnClient(c -> {
             for (ItemDesigns.Slot s : ItemDesigns.SLOTS) ItemDesigns.choose(s, null);
-            ItemDesigns.test = false;
             c.setScreen(null);
         });
         ctx.waitTicks(10);
         ctx.waitFor(c -> c.getOverlay() == null, 1200);
     }
 
+    /** A second switched-off mod, without a picture. */
+    static void plainModFile() {
+        var f = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("mods").resolve("obi-test-plain.jar.disabled");
+        try {
+            java.nio.file.Files.createDirectories(f.getParent());
+            try (var z = new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(f))) {
+                z.putNextEntry(new java.util.zip.ZipEntry("fabric.mod.json"));
+                z.write("{\"schemaVersion\":1,\"id\":\"obi-test-plain\",\"name\":\"Testmod ohne Bild\",\"version\":\"1.0\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        }
+    }
+
     /** A switched-off mod with a picture in the mods folder. */
-    private static void modFile() {
+    static void modFile() {
         var f = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("mods").resolve("obi-test.jar.disabled");
         try {
             java.nio.file.Files.createDirectories(f.getParent());
             try (var z = new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(f)); var in = IngameMenuTest.class.getResourceAsStream("/assets/obi/textures/gui/icon/crown.png")) {
                 z.putNextEntry(new java.util.zip.ZipEntry("fabric.mod.json"));
-                z.write("{\"schemaVersion\":1,\"id\":\"obi-test\",\"name\":\"Testmod\",\"version\":\"1.0\",\"description\":\"Nur für den Test des Menüs.\",\"authors\":[\"OBI\"],\"icon\":\"icon.png\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                z.write("{\"schemaVersion\":1,\"id\":\"obi-test\",\"name\":\"Testmod\",\"version\":\"1.0\",\"description\":\"Nur für den Test des Menüs.\",\"authors\":[\"OBI\",\"Zweite Autorin\",\"Dritter mit langem Namen\"],\"icon\":\"icon.png\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 z.putNextEntry(new java.util.zip.ZipEntry("icon.png"));
                 z.write(in.readAllBytes());
             }

@@ -15,7 +15,8 @@ const pics = dir("pics"), models = dir("models"), img = dir("img"), data = dir("
 const shop = JSON.parse(fs.readFileSync(new URL("mods/onyx-cosmetics/src/main/resources/assets/obi/shop.json", R), "utf8"));
 const rows = fs.readFileSync(path.join(from, "names.tsv"), "utf8").trim().split("\n").map((l) => l.split("\t"));
 const slots = [["SET", "Outfits", "Outfits"], ["WINGS", "Flügel", "Wings"], ["HALO", "Heiligenscheine", "Halos"], ["HAT", "Kopf", "Head"], ["FACE", "Gesicht", "Face"], ["NECK", "Hals", "Neck"], ["CAPE", "Umhänge", "Capes"], ["BACK", "Rücken", "Back"], ["SHOULDER", "Schultern", "Shoulders"], ["HANDS", "Hände", "Hands"], ["FEET", "Schuhe", "Shoes"], ["PET", "Begleiter", "Pets"], ["AURA", "Auren", "Auras"]];
-fs.writeFileSync(new URL("catalog.json", data), JSON.stringify({ bundle: shop.bundle, bundleMin: shop.bundleMin, bundleMax: shop.bundleMax, packs: shop.packs, slots, sets: shop.sets, items: rows.map(([s, id, de, en]) => [s, id, de, en, s === "SET" ? "t" : shop.items[`${s}/${id}`]]) }));
+// what once came with Premium ("p") is sold for credits like everything else
+fs.writeFileSync(new URL("catalog.json", data), JSON.stringify({ bundle: shop.bundle, bundleMin: shop.bundleMin, bundleMax: shop.bundleMax, packs: shop.packs, slots, sets: shop.sets, items: rows.map(([s, id, de, en]) => [s, id, de, en, s === "SET" ? "t" : shop.items[`${s}/${id}`].replace("p", "t")]) }));
 for (const f of fs.readdirSync(path.join(from, "models"))) fs.copyFileSync(path.join(from, "models", f), new URL(f, models));
 fs.copyFileSync(new URL("assets/branding/onyx.svg", R), new URL("logo.svg", img));
 for (const [f, to] of [["instrument-sans", "instrument-sans"], ["unbounded", "unbounded"]]) fs.copyFileSync(new URL(`node_modules/@fontsource-variable/${f}/files/${f}-latin-wght-normal.woff2`, R), new URL(to + ".woff2", fonts));

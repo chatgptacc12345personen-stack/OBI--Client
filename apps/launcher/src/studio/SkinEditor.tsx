@@ -3,6 +3,7 @@
 // "Im Spiel tragen" puts it on your own player through the OBI Cosmetics mod (only you see it).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Box, Brush, Dices, Download, Gamepad2, Layers, Power, RotateCcw, Save, Send, Trash2, Wand2 } from "lucide-react";
+import More, { Step } from "./More";
 import PixelEditor, { Img } from "./PixelEditor";
 import * as api from "../api";
 import { COLORS, ColorName } from "./colors";
@@ -14,7 +15,7 @@ import {
 } from "./skin";
 import PictureAttach, { pastePicture, pictureWish, useSeesPictures } from "./PictureAttach";
 import { askAi, usePicture } from "./aiTalk";
-import { aiErrorText, PremiumLock, QuotaLine, usePremium } from "./premium";
+import { aiErrorText, QuotaLine, useCredits } from "./credits";
 
 type T = (de: string, en: string) => string;
 const SWATCH: ColorName[] = ["white", "silver", "gray", "black", "brown", "red", "crimson", "orange", "gold", "yellow", "lime", "green", "emerald", "teal", "cyan", "sky", "blue", "navy", "violet", "purple", "magenta", "pink"];
@@ -113,7 +114,7 @@ export default function SkinEditor({ t, aiEnabled = true }: { t: T; aiEnabled?: 
   }, [pixels]);
 
   const aiReady = api.desktop && aiEnabled && !!ai?.ready;
-  const { quota, refresh: refreshQuota } = usePremium();
+  const { quota, refresh: refreshQuota } = useCredits();
   const sees = useSeesPictures("skin", aiReady);
   const { pic, remembered } = usePicture();
   const freshPic = sees && !!pic && !remembered;
@@ -223,20 +224,18 @@ export default function SkinEditor({ t, aiEnabled = true }: { t: T; aiEnabled?: 
   return (
     <div className="design-editor skin-editor">
       <section className="design-chat glass" aria-label={t("Skin gestalten", "Design your skin")}>
+        <Step n={1}>{t("Beschreib es oder wähl etwas aus", "Describe it or pick something")}</Step>
+        <div className="chat-log">
+        <div className="chat-examples">
+          {EXAMPLES.slice(0, 3).map(([d, e]) => <button key={d} className="quiet-button" onClick={() => void send(de ? d : e)}><Wand2 size={13} />{de ? d : e}</button>)}
+        </div></div>
         {sees && <PictureAttach t={t} disabled={busy} />}
         <form className="chat-input" onSubmit={(e) => { e.preventDefault(); void send(); }}>
           <input value={input} maxLength={200} onPaste={sees ? pastePicture : undefined} onChange={(e) => setInput(e.target.value)} placeholder={t("z. B. „ninja lila mit mond“", "e.g. \"purple ninja with moon\"")} />
           <button className="launch" disabled={busy || (!input.trim() && !freshPic)} aria-label={t("Senden", "Send")}><Send size={15} /></button>
         </form>
-        <div className="chat-examples">
-          {EXAMPLES.map(([d, e]) => <button key={d} className="quiet-button" onClick={() => void send(de ? d : e)}><Wand2 size={13} />{de ? d : e}</button>)}
-        </div>
         <QuotaLine t={t} />
-        <p className="area-note">
-          {aiReady
-            ? t("Die OBI-KI wählt Grundmodell und Farben und malt Gesicht, Muster und Details Pixel für Pixel.", "The OBI AI picks base and colors and paints face, patterns and details pixel by pixel.")
-            : t("KI aus oder nicht erreichbar.", "AI off or not reachable.")}
-        </p>
+        {!aiReady && <small className="muted chat-status">{!api.desktop ? t("Browser-Vorschau: ohne KI.", "Browser preview: no AI.") : t("KI aus oder nicht erreichbar.", "AI off or not reachable.")}</small>}
 
         <div className="visuals-controls">
           <h3>{t("Fertige Looks", "Ready looks")}</h3>
@@ -248,7 +247,18 @@ export default function SkinEditor({ t, aiEnabled = true }: { t: T; aiEnabled?: 
               </button>
             ))}
           </div>
-          <PremiumLock t={t}><>
+          {saved.length > 0 && <>
+            <h3>{t("Meine Skins", "My skins")}</h3>
+            <div className="skin-saved">
+              {saved.map((x) => (
+                <div key={x.name} className="saved-row">
+                  <button className="quiet-button" onClick={() => change(x)}>{x.name}</button>
+                  <button className="quiet-button icon" aria-label={t("Löschen", "Delete") + " " + x.name} onClick={() => void remove(x.name)}><Trash2 size={13} /></button>
+                </div>
+              ))}
+            </div>
+          </>}
+          <More label={t("Selbst zusammenstellen", "Build it yourself")}>
           <h3>{t("Grundmodell", "Base model")}</h3>
           <div className="skin-bases" role="radiogroup" aria-label={t("Grundmodell", "Base model")}>
             {SKIN_BASES.map((b) => (
@@ -285,24 +295,13 @@ export default function SkinEditor({ t, aiEnabled = true }: { t: T; aiEnabled?: 
           <Chips list={SKIN_FINISH} value={s.finish} label={lab} onPick={(k) => set((d) => { d.finish = k; })} />
           <p className="area-note">{t("Minecraft-Skins sind Bilder ohne Animation: „Leuchtlinien“ und „Glanz“ sind helle Farbtöne, kein echtes Leuchten.", "Minecraft skins are still images: \"glow lines\" and \"shine\" are bright colors, not real light.")}</p>
 
-          </></PremiumLock>
-          {saved.length > 0 && <>
-            <h3>{t("Meine Skins", "My skins")}</h3>
-            <div className="skin-saved">
-              {saved.map((x) => (
-                <div key={x.name} className="saved-row">
-                  <button className="quiet-button" onClick={() => change(x)}>{x.name}</button>
-                  <button className="quiet-button icon" aria-label={t("Löschen", "Delete") + " " + x.name} onClick={() => void remove(x.name)}><Trash2 size={13} /></button>
-                </div>
-              ))}
-            </div>
-          </>}
+          </More>
         </div>
       </section>
 
       <section className="design-stage glass">
         <div className="preview-top">
-          <span>{t("Vorschau · ziehen zum Drehen", "Preview · drag to turn")}</span>
+          <span><Step n={2}>{t("Ansehen", "Look at it")}</Step></span>
           <span className={on ? "skin-live" : ""}>{on ? t("Im Spiel aktiv", "Active in game") : t("Nicht im Spiel", "Not in game")}</span>
         </div>
         <div className="skin-stage">
@@ -312,22 +311,28 @@ export default function SkinEditor({ t, aiEnabled = true }: { t: T; aiEnabled?: 
             <figcaption>64 × 64 PNG</figcaption>
           </figure>
         </div>
+        <div className="design-actions use-row">
+          <Step n={3} />
+          <button className="launch" disabled={busy} onClick={() => void wear()}>{on ? <Save size={15} /> : <Gamepad2 size={15} />}{on ? t("Änderung speichern", "Save changes") : t("Im Spiel nutzen", "Use in game")}</button>
+          <button className="quiet-button" disabled={!history.length} onClick={() => { const h = [...history]; const p = h.pop(); if (p) { setS(p); setHistory(h); } }}><RotateCcw size={14} />{t("Zurück", "Undo")}</button>
+          <button className="quiet-button" onClick={() => change(randomSkin(s))}><Dices size={14} />{t("Überrasch mich", "Surprise me")}</button>
+          {on && <button className="quiet-button" disabled={busy} onClick={() => void off()}><Power size={14} />{t("Im Spiel aus", "Off in game")}</button>}
+        </div>
         <label className="skin-name">
           {t("Name", "Name")}
           <input value={s.name} maxLength={24} placeholder={baseLabel(s.base, de)} onChange={(e) => setS({ ...s, name: e.target.value })} />
         </label>
         <p className="design-summary">{skinSummary(s, de)}</p>
-        <div className="design-actions">
-          <button className="quiet-button" disabled={!history.length} onClick={() => { const h = [...history]; const p = h.pop(); if (p) { setS(p); setHistory(h); } }}><RotateCcw size={14} />{t("Zurück", "Undo")}</button>
-          <button className="quiet-button" onClick={() => change(randomSkin(s))}><Dices size={14} />{t("Überrasch mich", "Surprise me")}</button>
+        <details className="tool-more stage-more">
+          <summary>{t("Mehr: 3D-Layer, selbst pixeln, PNG", "More: 3D layer, paint pixels, PNG")}</summary>
+          <div className="design-actions">
           <button className="quiet-button" aria-pressed={outer} onClick={() => setOuter(!outer)}><Layers size={14} />{outer ? t("2. Schicht an", "2nd layer on") : t("2. Schicht aus", "2nd layer off")}</button>
           <button className="quiet-button" aria-pressed={voxels} disabled={!outer} onClick={() => { localStorage.setItem("obi-skin-3d", voxels ? "0" : "1"); setVoxels(!voxels); }}><Box size={14} />{voxels ? t("3D-Layer an", "3D layer on") : t("3D-Layer aus", "3D layer off")}</button>
           <button className="quiet-button" disabled={layerMod !== ""} onClick={() => void installLayers()}><Gamepad2 size={14} />{layerMod === "on" ? t("3D-Layer im Spiel aktiv", "3D layer active in game") : layerMod === "busy" ? t("Installiere …", "Installing …") : t("3D-Layer im Spiel", "3D layer in game")}</button>
           <button className="quiet-button" onClick={() => setPixelEdit(true)}><Brush size={14} />{t("Selbst pixeln", "Paint pixels")}</button>
             <button className="quiet-button" onClick={() => void download()}><Download size={14} />PNG</button>
-          {on && <button className="quiet-button" disabled={busy} onClick={() => void off()}><Power size={14} />{t("Skin aus", "Skin off")}</button>}
-          <button className="launch" disabled={busy} onClick={() => void wear()}>{on ? <Save size={15} /> : <Gamepad2 size={15} />}{on ? t("Speichern & tragen", "Save & wear") : t("Im Spiel tragen", "Wear in game")}</button>
-        </div>
+          </div>
+        </details>
         <p className="area-note" role="status">
           {status || t("Nur Optik und nur bei dir: andere Spieler sehen weiter deinen normalen Skin.", "Visual only and only for you: other players keep seeing your normal skin.")}
         </p>

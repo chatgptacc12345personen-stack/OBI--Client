@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.0.8",
+    "date": "2026-12-23",
+    "title": { "de": "Mods immer aktuell", "en": "Mods always up to date" },
+    "text": {
+      "de": "OBI hält deine Mods aktuell und ergänzt, was fehlt. Stürzt Minecraft beim Start ab, sucht OBI den Fehler, behebt ihn und startet neu. Der Launcher ist übersichtlicher und zeigt dir auf Wunsch eine kurze Tour. Das Glas-Menü gibt es jetzt ab Minecraft 1.20.",
+      "en": "OBI keeps your mods up to date and adds what is missing. If Minecraft crashes while starting, OBI looks for the cause, fixes it and starts again. The launcher is simpler and offers a short tour. The glass menu now works from Minecraft 1.20."
+    }
+  },
+  {
+    "version": "1.0.7",
+    "date": "2026-12-22",
+    "title": { "de": "Das neue OBI-Menü", "en": "The new OBI menu" },
+    "text": {
+      "de": "Ab Minecraft 1.21 liegt das OBI-Menü als lila Glas über dem Spiel, neu mit Item-Größe, Zoom und Item-Schutz. OBI-Designs gibt es jetzt von 1.15 bis 26.4, und das AI Studio ist einfacher. Statt Premium gibt es Credits, 20 KI-Anfragen im Monat sind kostenlos.",
+      "en": "From Minecraft 1.21 the OBI menu lies over the game as purple glass, now with item size, zoom and item guard. OBI designs now work from 1.15 to 26.4, and the AI Studio is simpler. Credits replace Premium, and 20 AI requests a month are free."
+    }
+  },
+  {
     "version": "1.0.5",
     "date": "2026-12-15",
     "title": { "de": "OBI-Design geht vor", "en": "OBI design comes first" },
@@ -31,8 +49,8 @@
     "date": "2026-12-15",
     "title": { "de": "Der Himmel lebt", "en": "The sky is alive" },
     "text": {
-      "de": "18 bewegte Himmelsmuster wie Energienetz, Blitze, Waben und Lichttunnel, frei mischbar, dazu 14 neue fertige Himmel. Die KI merkt sich jetzt dein Bild: einmal anhängen und einfach weiterreden. Mit OBI Premium verändert sie das Bild auch selbst oder malt dir etwas Neues an den Himmel.",
-      "en": "18 moving sky patterns such as energy net, lightning, honeycomb and light tunnel, free to mix, plus 14 new finished skies. The AI now remembers your picture: attach it once and just keep talking. With OBI Premium it can also change the picture itself or paint something new into your sky."
+      "de": "18 bewegte Himmelsmuster wie Energienetz, Blitze, Waben und Lichttunnel, frei mischbar, dazu 14 neue fertige Himmel. Die KI merkt sich jetzt dein Bild: einmal anhängen und einfach weiterreden. Auf Wunsch verändert sie das Bild auch selbst oder malt dir etwas Neues an den Himmel.",
+      "en": "18 moving sky patterns such as energy net, lightning, honeycomb and light tunnel, free to mix, plus 14 new finished skies. The AI now remembers your picture: attach it once and just keep talking. If you like, it can also change the picture itself or paint something new into your sky."
     }
   },
   {
@@ -67,8 +85,8 @@
     "date": "2026-12-11",
     "title": { "de": "Deine Items, dein Look", "en": "Your items, your look" },
     "text": {
-      "de": "Kristalle, Totems, Anker, Obsidian, Glowstone und 25 weitere Items bekommen deine Farben: 29 Stile, 32 Farbpaare oder eigene Farben. Die neue Seite Items gehört zu OBI Premium, ansehen darf sie jeder. Neu im OBI-Menü: Deine Mods mit Bildern, zum An- und Ausschalten.",
-      "en": "Crystals, totems, anchors, obsidian, glowstone and 25 more items take your colours: 29 styles, 32 colour pairs or your own. The new Items page is part of OBI Premium, everyone may look. New in the OBI menu: your mods with pictures, to switch on and off."
+      "de": "Kristalle, Totems, Anker, Obsidian, Glowstone und 25 weitere Items bekommen deine Farben: 29 Stile, 32 Farbpaare oder eigene Farben. Neu im OBI-Menü: Deine Mods mit Bildern, zum An- und Ausschalten.",
+      "en": "Crystals, totems, anchors, obsidian, glowstone and 25 more items take your colours: 29 styles, 32 colour pairs or your own. New in the OBI menu: your mods with pictures, to switch on and off."
     }
   },
   {
@@ -76,8 +94,8 @@
     "date": "2026-12-11",
     "title": { "de": "Garderobe und OBI Pass", "en": "Wardrobe and OBI Pass" },
     "text": {
-      "de": "Über 800 Cosmetics: Flügel, Heiligenscheine, Umhänge und ganze Outfits. Im OBI Pass verdienst du Tokens durch Spielzeit und Aufgaben. Und wen du als Freund hinzufügst, der wird auch dein Microsoft-Freund.",
-      "en": "More than 800 cosmetics: wings, halos, capes and whole outfits. The OBI Pass gives you tokens for playing and for tasks. And whoever you add as a friend becomes your Microsoft friend too."
+      "de": "Über 800 Cosmetics: Flügel, Heiligenscheine, Umhänge und ganze Outfits. Im OBI Pass verdienst du Credits durch Spielzeit und Aufgaben. Und wen du als Freund hinzufügst, der wird auch dein Microsoft-Freund.",
+      "en": "More than 800 cosmetics: wings, halos, capes and whole outfits. The OBI Pass gives you credits for playing and for tasks. And whoever you add as a friend becomes your Microsoft friend too."
     }
   },
   {

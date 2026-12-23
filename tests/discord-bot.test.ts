@@ -184,7 +184,7 @@ describe("discord bot", () => {
     expect((await d.press("pay:4", "9", c.id, TEAMER)).text).toContain("already been decided");
     expect((await d.press("codes", "8")).text).toContain("not have any codes");
     await Promise.all([d.press("codes", "7"), d.press("codes", "7")]);
-    expect((await d.press("codes", "7")).text).toContain("600 tokens: `CODE-");
+    expect((await d.press("codes", "7")).text).toContain("600 credits: `CODE-");
     expect(codes(d)).toEqual([[600, 0]]);
     expect(d.state.messages.some((m) => JSON.stringify(m).includes("CODE-"))).toBe(false);
     // more views later: only the difference
@@ -224,8 +224,8 @@ describe("discord bot", () => {
     await d.desk.tick();
     await d.desk.tick();
     expect(count(put)).toBe(3);
-    expect((await d.press("codes", "7")).text).toContain("3 months of Premium");
-    expect(codes(d)).toEqual([[0, 90]]);
+    expect((await d.press("codes", "7")).text).toContain("1500 credits: `CODE-");
+    expect(codes(d)).toEqual([[1500, 0]]);
     await d.press("close", "7", c);
     expect((await ask(d, "partner", "7")).text).toContain("already a partner until");
     vi.setSystemTime(Date.now() + 91 * 864e5);

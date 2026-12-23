@@ -1,3 +1,4 @@
 main/java/de/onyx/cosmetics/mixin/GuiRendererMixin.java
 main/java/de/onyx/cosmetics/mixin/PlayerSkinGuiMixin.java
 main/java/de/onyx/cosmetics/mixin/DrawContextAccessor.java
+main/java/de/onyx/cosmetics/mixin/SpecialGuiElementRendererAccessor.java

@@ -124,6 +124,11 @@ final class Weapons {
         if (save(slot, w)) dirty = true;
     }
 
+    /** Something is chosen that the game loads only when the list closes. */
+    static boolean pending() {
+        return dirty;
+    }
+
     /** Loads chosen designs; true if there was something to load. */
     static boolean flush() {
         if (!dirty) return false;

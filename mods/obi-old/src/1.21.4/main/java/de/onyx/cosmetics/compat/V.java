@@ -1,12 +1,17 @@
 package de.onyx.cosmetics.compat;
 
 import de.onyx.cosmetics.Outfit;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.DiffuseLighting;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
+import net.minecraft.client.render.TexturedRenderLayers;
+import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
+import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.item.ItemRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
@@ -125,6 +130,59 @@ public final class V {
         g.draw();
         DiffuseLighting.enableGuiDepthLighting();
         ms.pop();
+    }
+
+    /** An item in the menu (Still) around cx, cy in the current pose, turned by rot, moved by offset; a = how visible. */
+    public static void still(DrawContext g, net.minecraft.client.render.entity.state.ItemEntityRenderState st, Quaternionf rot, Vector3f offset, float cx, float cy, float scale, float a) {
+        g.draw();
+        freshDepth();
+        MatrixStack ms = g.getMatrices();
+        ms.push();
+        ms.translate(cx, cy, FAR);
+        ms.scale(scale, scale, -scale);
+        ms.translate(offset.x(), offset.y(), offset.z());
+        ms.multiply(rot);
+        DiffuseLighting.method_34742();
+        if (a < 1f) RenderSystem.setShaderColor(1f, 1f, 1f, a);
+        g.draw(vcp -> st.itemRenderState.render(ms, a < 1f ? fading(vcp) : vcp, LightmapTextureManager.MAX_LIGHT_COORDINATE, OverlayTexture.DEFAULT_UV));
+        g.draw();
+        if (a < 1f) RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        DiffuseLighting.enableGuiDepthLighting();
+        ms.pop();
+    }
+
+    /** Far behind the texts that follow, in front of nothing: the depth is empty when a model is drawn. */
+    private static final float FAR = -5000f;
+
+    /** Blocks are drawn without blending; while they fade they take the layer of the other items. */
+    private static VertexConsumerProvider fading(VertexConsumerProvider vcp) {
+        return layer -> vcp.getBuffer(layer == TexturedRenderLayers.getEntityCutout() ? TexturedRenderLayers.getItemEntityTranslucentCull() : layer);
+    }
+
+    /** Like DrawContext.addEntity of 1.21.6+: somebody in the box, cut off at its edges. */
+    public static void entity(DrawContext g, EntityRenderState st, float scale, Vector3f offset, Quaternionf rot, Object light, int x1, int y1, int x2, int y2) {
+        g.enableScissor(x1, y1, x2, y2);
+        g.draw();
+        freshDepth();
+        MatrixStack ms = g.getMatrices();
+        ms.push();
+        ms.loadIdentity();
+        ms.translate((x1 + x2) / 2f, (y1 + y2) / 2f, FAR);
+        ms.scale(scale, scale, -scale);
+        ms.translate(offset.x(), offset.y(), offset.z());
+        ms.multiply(rot);
+        DiffuseLighting.method_34742();
+        g.draw(vcp -> renderer(st).render(st, ms, vcp, LightmapTextureManager.MAX_LIGHT_COORDINATE));
+        g.draw();
+        DiffuseLighting.enableGuiDepthLighting();
+        ms.pop();
+        g.disableScissor();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static EntityRenderer<?, EntityRenderState> renderer(EntityRenderState st) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        return (EntityRenderer<?, EntityRenderState>) (EntityRenderer<?, ?>) mc.getEntityRenderDispatcher().getRenderer(mc.player);
     }
 
     /** Leave the world like the pause menu of this version; the caller opens the next screen. */

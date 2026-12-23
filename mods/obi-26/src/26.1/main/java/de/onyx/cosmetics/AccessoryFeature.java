@@ -61,7 +61,8 @@ public class AccessoryFeature extends RenderLayer<AvatarRenderState, PlayerModel
 
         if (f.wings && !Outfit.has(Wear.Slot.WINGS)) {
             // slow idle movement, a bit more while walking; the wings follow the body when sneaking
-            float flap = 5f * (float) Math.sin(now / 650.0) + 12f * Math.min(1f, limbDistance);
+            // (how fast he walks is in the state: the last two parameters are the turn and tilt of the head)
+            float flap = 5f * (float) Math.sin(now / 650.0) + 12f * Math.max(0f, Math.min(1f, state.walkAnimationSpeed));
             matrices.pushPose();
             model.body.translateAndRotate(matrices);
             queue.submitCustomGeometry(matrices, RenderTypes.debugQuads(), (entry, vc) ->

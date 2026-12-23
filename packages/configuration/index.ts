@@ -12,6 +12,7 @@ export const defaultSettings = () => ({
   aiEnabled: true,
   communityServer: "",
   uiStyle: "obsidian" as UiStyle,
+  modUpdates: true,
 });
 /** "" or an http(s) origin without path, user info or query (community server). */
 export const validServerUrl = (u: unknown): boolean =>
@@ -96,6 +97,7 @@ export function validate(c: Config): Config {
   if (s && typeof s === "object" && s.aiEnabled === undefined) s.aiEnabled = true;
   if (s && typeof s === "object" && s.communityServer === undefined) s.communityServer = "";
   if (s && typeof s === "object" && s.uiStyle === undefined) s.uiStyle = "obsidian";
+  if (s && typeof s === "object" && s.modUpdates === undefined) s.modUpdates = true;
   if (
     !s ||
     !["de", "en"].includes(s.language) ||
@@ -103,6 +105,7 @@ export function validate(c: Config): Config {
     typeof s.animations !== "boolean" ||
     typeof s.blur !== "boolean" ||
     typeof s.aiEnabled !== "boolean" ||
+    typeof s.modUpdates !== "boolean" ||
     !validServerUrl(s.communityServer) ||
     !(UI_STYLES as readonly string[]).includes(s.uiStyle) ||
     !validDirectory(s.gameDirectory) ||

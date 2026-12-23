@@ -4,14 +4,18 @@ const $ = (s) => document.querySelector(s), list = $("#list"), note = $("#note")
 const empty = [...list.children];
 async function load() {
   const r = await ask("reviews");
+  if (r.error) {
+    note.textContent = tr("Bewertungen konnten nicht geladen werden.", "Could not load reviews.");
+    return;
+  }
   if (!r.list?.length) return;
-  list.replaceChildren(...r.list.map(reviewCard), ...empty.slice(r.list.length));
+  list.replaceChildren(...r.list.map(reviewCard), ...empty);
   list.querySelectorAll(".review").forEach((c) => { c.classList.add("rise"); watch(c); });
   const avg = $("#average");
   avg.hidden = false;
   avg.replaceChildren(starsOf(Math.round(r.stars * 10) / 10), document.createTextNode(tr(`${r.stars.toFixed(1).replace(".", ",")} aus ${r.n} ${r.n === 1 ? "Bewertung" : "Bewertungen"}`, `${r.stars.toFixed(1)} from ${r.n} ${r.n === 1 ? "review" : "reviews"}`)));
 }
-await load();
+load();
 const left = $("#left"), text = $("#text");
 text.addEventListener("input", () => (left.textContent = text.value.length + " / 400"));
 $("#form").addEventListener("submit", async (e) => {

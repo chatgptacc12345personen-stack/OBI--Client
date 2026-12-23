@@ -1,41 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { applySoundRequest, normalizeSound, PRESETS as SOUNDS, RATE, render, soundLength, toWav } from "../apps/launcher/src/studio/sound";
 import { applyPresetRequest, heaviness, normalizePreset, PRESETS } from "../apps/launcher/src/studio/preset";
 import { defaultVisuals, normalizeVisuals, visualsForGame } from "../apps/launcher/src/studio/visuals";
 import { KINDS } from "../services/ai-proxy/core.mjs";
-
-describe("sound designer", () => {
-  it("renders every starter sound as clean, short audio", () => {
-    for (const s of Object.values(SOUNDS)) {
-      const a = render(s);
-      expect(a.length).toBe(Math.round(soundLength(s) * RATE));
-      expect(a.length).toBeLessThanOrEqual(2 * RATE);
-      let peak = 0;
-      for (const x of a) { expect(Number.isFinite(x)).toBe(true); peak = Math.max(peak, Math.abs(x)); }
-      expect(peak).toBeGreaterThan(0.5);
-      expect(peak).toBeLessThanOrEqual(0.81);
-      expect(Math.abs(a[a.length - 1])).toBeLessThan(0.01); // fades out, no click
-    }
-  });
-  it("is deterministic and clamps AI recipes", () => {
-    expect(render(SOUNDS.hit)).toEqual(render(SOUNDS.hit));
-    const s = normalizeSound({ event: "rocket", layers: Array(9).fill({ wave: "laser", freq: 1e9, decay: -1, volume: 5 }), drive: 3 });
-    expect(s.layers).toHaveLength(4);
-    expect(s.layers[0]).toMatchObject({ wave: "sine", freq: 8000, decay: 0.02, volume: 1 });
-    expect(s.drive).toBe(1);
-    expect(s.event).toBe("hit");
-  });
-  it("writes a valid 16-bit WAV and understands simple words", () => {
-    const w = toWav(new Float32Array([0, 1, -1]));
-    expect(String.fromCharCode(...w.slice(0, 4))).toBe("RIFF");
-    expect(w.length).toBe(44 + 6);
-    const deeper = applySoundRequest(SOUNDS.hit, "tiefer mit echo");
-    expect(deeper.layers[0].freq).toBeLessThan(SOUNDS.hit.layers[0].freq);
-    expect(deeper.echo).toBeGreaterThan(0);
-  });
-});
 
 describe("graphics preset", () => {
   it("keeps every value inside the vanilla menu ranges", () => {

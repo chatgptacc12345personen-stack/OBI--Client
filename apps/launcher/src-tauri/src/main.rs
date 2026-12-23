@@ -46,6 +46,9 @@ struct Settings {
     /// Launcher look (see UI_STYLES in shared-types). Default "obsidian".
     #[serde(default = "default_ui_style")]
     ui_style: String,
+    /// Bring the mods to the newest fitting version before a start. Default on.
+    #[serde(default = "default_true")]
+    mod_updates: bool,
 }
 fn default_true() -> bool {
     true
@@ -159,6 +162,10 @@ struct State {
     auth_cancel: tokio::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>>,
     /// output of the last game start (unix start time, lines) for "Automatisch reparieren"
     last_run: std::sync::Mutex<(u64, Vec<String>)>,
+    /// that start got past loading (a crash afterwards is not a start crash)
+    loaded: std::sync::atomic::AtomicBool,
+    /// what the repair did, for the start field
+    repair: std::sync::Mutex<repair::Run>,
 }
 fn now_secs() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
@@ -595,9 +602,133 @@ async fn launch(
         .install_lock
         .try_lock()
         .map_err(|_| "An installation or game is already running")?;
+    set_repair(&app, &state, repair::Run { profile_id: profile_id.clone(), ..Default::default() });
+    let mut tried = repair::Tried::default();
+    loop {
+        let code = launch_once(&app, &state, &profile_id, chat.as_ref(), chats.as_deref().unwrap_or(&[]), &mut tried).await?;
+        if code == Some(0) {
+            return Ok("Minecraft beendet / Minecraft exited".into());
+        }
+        // A crash while the game was starting: repair one thing and start again, a few times at most.
+        let again = !state.loaded.load(std::sync::atomic::Ordering::Relaxed)
+            && repair_round(&app, &state, &profile_id, &mut tried, true).await.unwrap_or_else(|e| {
+                append_log(&app, &format!("Repair: {e}"));
+                false
+            });
+        if !again {
+            return Err(format!("Minecraft stopped with exit code {code:?}. See launcher logs."));
+        }
+    }
+}
+
+fn set_repair(app: &tauri::AppHandle, state: &State, run: repair::Run) {
+    if let Ok(mut r) = state.repair.lock() {
+        *r = run.clone();
+    }
+    let _ = app.emit("repair", run);
+}
+
+/// Looks for the cause of the last crash and changes one thing. Returns whether something was changed.
+/// `auto`: right after a start crash, the game starts again afterwards.
+async fn repair_round(app: &tauri::AppHandle, state: &State, profile_id: &str, tried: &mut repair::Tried, auto: bool) -> Result<bool, String> {
     let config = {
         let _guard = state.config_lock.lock().await;
-        read(&app)?.ok_or("Save a profile first")?
+        read(app)?.ok_or("Save a profile first")?
+    };
+    let profile = config.profiles.iter().find(|p| p.id == profile_id).ok_or("Profile not found")?.clone();
+    let (_, game) = game_paths(app, &config, &profile)?;
+    let mut run = state.repair.lock().map(|r| r.clone()).unwrap_or_default();
+    if auto && !profile.game_directory.is_empty() {
+        return Ok(false); // a folder of another launcher: only when the player asks
+    }
+    run.state = "working".into();
+    set_repair(app, state, run.clone());
+    let (since, mut lines) = state.last_run.lock().map(|r| r.clone()).unwrap_or_default();
+    let (ram, dir) = (profile.ram, game.clone());
+    let findings = tokio::task::spawn_blocking(move || {
+        lines.extend(repair::crash_report(&dir, since));
+        repair::diagnose(&lines, &repair::mod_files(&dir.join("mods")), ram, repair::system_mb())
+    })
+    .await
+    .map_err(|_| "Diagnosis failed".to_string())?;
+    append_log(app, &format!("Repair: {} known cause(s) found", findings.len()));
+    let official = data(app)?.join(JAVA_OFFICIAL_DIR).join(&profile.id).is_file();
+    let updates = profile.loader != "vanilla" && (!auto || (config.settings.mod_updates && !mod_updates::state(&game).paused));
+    let mut changed = false;
+    // an update that finds nothing to change makes room for the next idea in the same round
+    while run.rounds.len() < repair::MAX_ROUNDS {
+        let Some((finding, fixes)) = repair::plan(&findings, &game, tried, updates, official) else { break };
+        let mut round = repair::Round { cause: finding.cause, evidence: finding.evidence, name: finding.name, ..Default::default() };
+        for fix in fixes {
+            let done = if fix == repair::Fix::UpdateMods {
+                tried.update = true;
+                match update_mods(app, &game, &profile).await {
+                    Ok(r) if r.changed() => { round.report = Some(r); true }
+                    Ok(_) => false,
+                    Err(e) => { append_log(app, &format!("Mods not updated: {e}")); false }
+                }
+            } else {
+                tried.disabled |= matches!(fix, repair::Fix::DisableMod { .. });
+                tried.undone |= fix == repair::Fix::UndoUpdate;
+                match change(app, state, profile_id, &fix, false).await {
+                    Ok(()) => true,
+                    Err(e) => { append_log(app, &format!("Repair failed: {e}")); false }
+                }
+            };
+            if done {
+                round.fixes.push(fix);
+            }
+        }
+        if !round.fixes.is_empty() {
+            run.rounds.push(round);
+            changed = true;
+            break;
+        }
+        if !tried.update || tried.disabled || tried.undone {
+            break;
+        }
+    }
+    run.left = if changed { None } else { findings.into_iter().next() };
+    run.state = match (changed, auto) {
+        (true, true) => "restarting",
+        (true, false) => "ready",
+        _ if run.rounds.is_empty() => "unknown",
+        _ => "stuck",
+    }
+    .into();
+    set_repair(app, state, run);
+    Ok(changed)
+}
+
+use onyx_game_launcher::mod_updates;
+async fn update_mods(app: &tauri::AppHandle, game: &std::path::Path, profile: &Profile) -> Result<mod_updates::Report, String> {
+    let r = mod_updates::run(game, &profile.version, &profile.loader, |p| {
+        let _ = app.emit("install-progress", p);
+    })
+    .await?;
+    let names = |l: &[mod_updates::Change]| l.iter().map(|c| c.file.clone()).collect::<Vec<_>>().join(", ");
+    append_log(app, &format!("Mods checked for Minecraft {}: {} updated, {} added, {} switched off", profile.version, r.updated.len(), r.added.len(), r.switched_off.len()));
+    for (what, list) in [("updated", &r.updated), ("added", &r.added), ("switched off", &r.switched_off), ("switched on", &r.switched_on)] {
+        if !list.is_empty() {
+            append_log(app, &format!("Mods {what}: {}", names(list)));
+        }
+    }
+    let _ = app.emit("mods-updated", &r);
+    Ok(r)
+}
+
+/// One start of the game, from the mod check to its exit code.
+async fn launch_once(
+    app: &tauri::AppHandle,
+    state: &State,
+    profile_id: &str,
+    chat: Option<&cosmetics::ChatSession>,
+    chats: &[cosmetics::ChatSession],
+    tried: &mut repair::Tried,
+) -> Result<Option<i32>, String> {
+    let config = {
+        let _guard = state.config_lock.lock().await;
+        read(app)?.ok_or("Save a profile first")?
     };
     let profile = config
         .profiles
@@ -626,22 +757,23 @@ async fn launch(
             xuid: s.xuid.clone(),
         }
     };
-    let (root, game) = game_paths(&app, &config, profile)?;
+    let (root, game) = game_paths(app, &config, profile)?;
     std::fs::create_dir_all(&game).map_err(|e| e.to_string())?;
     // mods switched in the OBI menu in the game
     for m in items::take_mod_switches(&game) {
-        append_log(&app, &format!("OBI menu: {m}"));
+        append_log(app, &format!("OBI menu: {m}"));
     }
     // Studio designs (held-sword models, sky) are written into this profile just before start.
     // A vanilla profile on the mod version plays with a bare Fabric loader, so Studio designs ("Im Spiel nutzen")
     // really show up in game. Only when its mods folder holds no foreign mods: those would start along with Fabric.
+    let own_loader = profile.loader != "vanilla";
     let upgraded;
     let profile = if profile.loader == "vanilla"
         && cosmetics::mod_jar(&profile.version).is_some()
         && cosmetics::only_obi_mods(&game)
     {
         upgraded = Profile { loader: "fabric".into(), ..profile.clone() };
-        append_log(&app, "OBI designs: vanilla profile starts with Fabric so the designs work in game");
+        append_log(app, "OBI designs: vanilla profile starts with Fabric so the designs work in game");
         &upgraded
     } else {
         profile
@@ -651,54 +783,65 @@ async fn launch(
     // OBI's designs come first: mods that would cover them are switched off once (never in a folder of another launcher)
     if fabric_ok && profile.game_directory.is_empty() {
         match import::tidy_once(&game) {
-            Ok(off) => for m in off { append_log(&app, &format!("OBI designs first: {m} switched off")); },
-            Err(e) => append_log(&app, &format!("OBI designs first: {e}")),
+            Ok(off) => for m in off { append_log(app, &format!("OBI designs first: {m} switched off")); },
+            Err(e) => append_log(app, &format!("OBI designs first: {e}")),
         }
     }
-    match cosmetics::apply(&data(&app)?, &game, jar) {
-        Ok(notes) if !notes.is_empty() => append_log(&app, &format!("OBI designs applied: {}", notes.join(", "))),
+    // The mods of this profile: newest fitting versions, missing ones added. Never in a folder of another launcher,
+    // not again after a repair, and a failure (offline) does not keep the game from starting.
+    let first = !tried.update && !tried.disabled && !tried.undone && state.repair.lock().is_ok_and(|r| r.rounds.is_empty());
+    if first && config.settings.mod_updates && own_loader && profile.game_directory.is_empty()
+        && mod_updates::due(&game, &profile.version, &profile.loader)
+    {
+        match update_mods(app, &game, profile).await {
+            Ok(r) => { tried.update = true; tried.fresh_update = r.changed(); }
+            Err(e) => append_log(app, &format!("Mods not updated, starting with the ones that are there: {e}")),
+        }
+    }
+    match cosmetics::apply(&data(app)?, &game, jar) {
+        Ok(notes) if !notes.is_empty() => append_log(app, &format!("OBI designs applied: {}", notes.join(", "))),
         Ok(_) => {}
-        Err(e) => append_log(&app, &format!("OBI designs not applied: {e}")),
+        Err(e) => append_log(app, &format!("OBI designs not applied: {e}")),
     }
     // friends and party: on or off in the game as chosen in the launcher
     if fabric_ok {
-        if let Err(e) = social::apply(&data(&app)?, &game.join(cosmetics::CONFIG_DIR)) {
-            append_log(&app, &format!("OBI friends setting not written: {e}"));
+        if let Err(e) = social::apply(&data(app)?, &game.join(cosmetics::CONFIG_DIR)) {
+            append_log(app, &format!("OBI friends setting not written: {e}"));
         }
     }
     // the surface and colour of the launcher for the menus in the game
     if let Err(e) = cosmetics::style_save(&game, fabric_ok, &config.settings.ui_style, &config.settings.accent) {
-        append_log(&app, &format!("OBI surface for the game menus not written: {e}"));
+        append_log(app, &format!("OBI surface for the game menus not written: {e}"));
     }
     // the film of your OBI world behind the in-game main menu (bundled with the launcher)
     let films = app.path().resource_dir().ok().map(|d| d.join("resources").join("films"));
-    if let Err(e) = cosmetics::film_apply(&data(&app)?, &game, films.as_deref()) {
-        append_log(&app, &format!("OBI world film not copied: {e}"));
+    if let Err(e) = cosmetics::film_apply(&data(app)?, &game, films.as_deref()) {
+        append_log(app, &format!("OBI world film not copied: {e}"));
     }
     // the live scene of your OBI world (camera path, your player's path, a small copy of the world)
     let scenes = app.path().resource_dir().ok().map(|d| d.join("resources").join("scenes"));
     if let Err(e) = cosmetics::scene_apply(&game, scenes.as_deref()) {
-        append_log(&app, &format!("OBI live scene not copied: {e}"));
+        append_log(app, &format!("OBI live scene not copied: {e}"));
     }
     // OBI chat in the in-game main menu: your chat session from the launcher (or none: read only)
-    if let Err(e) = cosmetics::chat_save(&game, fabric_ok, chat.as_ref(), chats.as_deref().unwrap_or(&[])) {
-        append_log(&app, &format!("OBI chat for the game menu not written: {e}"));
+    if let Err(e) = cosmetics::chat_save(&game, fabric_ok, chat, chats) {
+        append_log(app, &format!("OBI chat for the game menu not written: {e}"));
     }
     // graphics preset from the Studio (vanilla video settings, works with or without Fabric)
-    match preset::apply(&data(&app)?, &game) {
-        Ok(Some(n)) => append_log(&app, &format!("OBI graphics preset: {n}")),
+    match preset::apply(&data(app)?, &game) {
+        Ok(Some(n)) => append_log(app, &format!("OBI graphics preset: {n}")),
         Ok(None) => {}
-        Err(e) => append_log(&app, &format!("OBI graphics preset not applied: {e}")),
+        Err(e) => append_log(app, &format!("OBI graphics preset not applied: {e}")),
     }
-    let mut installed = install_profile(profile, &root, &app).await?;
+    let mut installed = install_profile(profile, &root, app).await?;
     // OBI's mod needs Java 16 or newer; on 1.16.5 (Java 8 by Mojang) the game starts with Mojang's Java 17
     if fabric_ok && onyx_game_launcher::runtime::java17_below_16(&mut installed) {
-        append_log(&app, "OBI designs: this version starts with Java 17 (the OBI mod needs Java 16 or newer)");
+        append_log(app, "OBI designs: this version starts with Java 17 (the OBI mod needs Java 16 or newer)");
     }
     // after a Java crash the repair can switch this profile to Mojang's own runtime (checked file by file)
-    let official = data(&app)?.join(JAVA_OFFICIAL_DIR).join(&profile.id).is_file();
+    let official = data(app)?.join(JAVA_OFFICIAL_DIR).join(&profile.id).is_file();
     let java = if official {
-        append_log(&app, "Java: Mojang's official runtime (set by the repair)");
+        append_log(app, "Java: Mojang's official runtime (set by the repair)");
         onyx_game_launcher::runtime::install_official(&installed, &root, |p| {
             let _ = app.emit("install-progress", p);
         })
@@ -712,6 +855,13 @@ async fn launch(
     if let Ok(mut r) = state.last_run.lock() {
         *r = (now_secs().saturating_sub(5), vec![]);
     }
+    state.loaded.store(false, std::sync::atomic::Ordering::Relaxed);
+    let started = std::time::Instant::now();
+    // Fabric's own error window would keep a failed start waiting; OBI reads the same text from the log
+    let mut jvm_args = profile.jvm_args.clone();
+    if profile.loader == "fabric" {
+        jvm_args.push("-Dfabric.noGui=true".into());
+    }
     let window = app.get_webview_window("main");
     let result = onyx_game_launcher::process::run(
         &installed,
@@ -719,7 +869,7 @@ async fn launch(
         &game,
         &java,
         profile.ram,
-        &profile.jvm_args,
+        &jvm_args,
         &session,
         |event| match event {
             onyx_game_launcher::process::ProcessEvent::Started(_) => {
@@ -737,10 +887,18 @@ async fn launch(
                     }
                     r.1.push(line.clone());
                 }
-                append_log(&app, &line)
+                if (repair::loaded(&line) || started.elapsed().as_secs() > 300)
+                    && !state.loaded.swap(true, std::sync::atomic::Ordering::Relaxed)
+                {
+                    let run = state.repair.lock().map(|r| r.clone()).unwrap_or_default();
+                    if !run.rounds.is_empty() {
+                        set_repair(app, state, repair::Run { state: "fixed".into(), ..run });
+                    }
+                }
+                append_log(app, &line)
             }
             onyx_game_launcher::process::ProcessEvent::Exited(code) => {
-                append_log(&app, &format!("Minecraft exited: {code:?}"));
+                append_log(app, &format!("Minecraft exited: {code:?}"));
                 let _ = app.emit("game-status", "stopped");
             }
         },
@@ -749,64 +907,58 @@ async fn launch(
     if let Some(w) = window {
         let _ = w.show();
     }
-    match result? {
-        Some(0) => Ok("Minecraft beendet / Minecraft exited".into()),
-        code => Err(format!(
-            "Minecraft stopped with exit code {code:?}. See launcher logs."
-        )),
-    }
+    result
 }
 
 const JAVA_OFFICIAL_DIR: &str = "repair-java-official";
 
-/// What the last start's output and the newest crash report show (known causes, each with a fix).
+/// "Automatisch reparieren" for a crash that was not repaired by itself (in the middle of the game).
 #[tauri::command]
-async fn repair_diagnose(
-    app: tauri::AppHandle,
-    state: tauri::State<'_, State>,
-    profile_id: String,
-) -> Result<Vec<repair::Finding>, String> {
-    let config = {
-        let _guard = state.config_lock.lock().await;
-        read(&app)?.ok_or("Save a profile first")?
-    };
-    let profile = config.profiles.iter().find(|p| p.id == profile_id).ok_or("Profile not found")?.clone();
-    let (_, game) = game_paths(&app, &config, &profile)?;
-    let (since, mut lines) = state.last_run.lock().map(|r| r.clone()).unwrap_or_default();
-    let ram = profile.ram;
-    let findings = tokio::task::spawn_blocking(move || {
-        lines.extend(repair::crash_report(&game, since));
-        let mods = repair::mod_files(&game.join("mods"));
-        repair::diagnose(&lines, &mods, ram, repair::system_mb())
-    })
-    .await
-    .map_err(|_| "Diagnosis failed".to_string())?;
-    append_log(&app, &format!("Repair: {} known cause(s) found", findings.len()));
-    Ok(findings)
+async fn repair_now(app: tauri::AppHandle, state: tauri::State<'_, State>, profile_id: String) -> Result<(), String> {
+    let _guard = state.install_lock.try_lock().map_err(|_| "An installation or game is already running")?;
+    if !state.repair.lock().is_ok_and(|r| r.profile_id == profile_id) {
+        return Err("There is no crash to repair".into());
+    }
+    let result = repair_round(&app, &state, &profile_id, &mut repair::Tried::default(), false).await;
+    if result.is_err() {
+        set_repair(&app, &state, repair::Run { profile_id, ..Default::default() });
+    }
+    result.map(|_| ())
 }
 
-/// Applies (or with undo, takes back) one fix of the repair.
+/// Takes one round of the repair back.
 #[tauri::command]
-async fn repair_apply(
-    app: tauri::AppHandle,
-    state: tauri::State<'_, State>,
-    profile_id: String,
-    fix: repair::Fix,
-    undo: bool,
-) -> Result<(), String> {
+async fn repair_undo(app: tauri::AppHandle, state: tauri::State<'_, State>, profile_id: String, round: usize) -> Result<(), String> {
     let _guard = state.install_lock.try_lock().map_err(|_| "An installation or game is already running")?;
+    let mut run = state.repair.lock().map(|r| r.clone()).unwrap_or_default();
+    if run.profile_id != profile_id || round >= run.rounds.len() {
+        return Err("There is nothing to take back".into());
+    }
+    for fix in run.rounds[round].fixes.clone().iter().rev() {
+        change(&app, &state, &profile_id, fix, true).await?;
+    }
+    run.rounds.remove(round);
+    if run.rounds.is_empty() {
+        run.state = String::new();
+    }
+    set_repair(&app, &state, run);
+    Ok(())
+}
+
+/// Applies one fix, or takes it back.
+async fn change(app: &tauri::AppHandle, state: &State, profile_id: &str, fix: &repair::Fix, undo: bool) -> Result<(), String> {
     let _cfg = state.config_lock.lock().await;
-    let mut config = read(&app)?.ok_or("Save a profile first")?;
+    let mut config = read(app)?.ok_or("Save a profile first")?;
     let idx = config.profiles.iter().position(|p| p.id == profile_id).ok_or("Profile not found")?;
-    let (_, game) = game_paths(&app, &config, &config.profiles[idx])?;
-    match &fix {
-        repair::Fix::DisableMod { .. } => repair::apply_mod_fix(&game.join("mods"), &fix, undo)?,
+    let (_, game) = game_paths(app, &config, &config.profiles[idx])?;
+    match fix {
         repair::Fix::Ram { from, to } => {
             config.profiles[idx].ram = if undo { *from } else { *to };
-            persist_config(&data(&app)?, &config)?;
+            persist_config(&data(app)?, &config)?;
         }
         repair::Fix::OfficialJava => {
-            let flag = data(&app)?.join(JAVA_OFFICIAL_DIR).join(onyx_game_launcher::safe_join(std::path::Path::new("x"), &profile_id).map(|_| profile_id.clone())?);
+            // the id was checked with the config: letters, digits and dashes only
+            let flag = data(app)?.join(JAVA_OFFICIAL_DIR).join(profile_id);
             if undo {
                 let _ = std::fs::remove_file(&flag);
             } else {
@@ -814,8 +966,33 @@ async fn repair_apply(
                 std::fs::write(&flag, b"1").map_err(|e| e.to_string())?;
             }
         }
+        _ => repair::apply_mod_fix(&game, fix, undo)?,
     }
-    append_log(&app, &format!("Repair {}: {fix:?}", if undo { "undone" } else { "applied" }));
+    append_log(app, &format!("Repair {}: {fix:?}", if undo { "undone" } else { "applied" }));
+    Ok(())
+}
+
+/// When the mods of a profile were last checked and what changed.
+#[tauri::command]
+async fn mods_update_state(app: tauri::AppHandle, state: tauri::State<'_, State>, profile_id: String) -> Result<mod_updates::State, String> {
+    let (_, mods) = mods_dir(&app, &state, &profile_id, Kind::Mod).await?;
+    Ok(mod_updates::state(mods.parent().ok_or("Invalid game directory")?))
+}
+/// "Jetzt aktualisieren": also in a game folder the player chose.
+#[tauri::command]
+async fn mods_update(app: tauri::AppHandle, state: tauri::State<'_, State>, profile_id: String) -> Result<mod_updates::Report, String> {
+    let _guard = state.install_lock.try_lock().map_err(|_| "An installation or game is already running")?;
+    let (profile, mods) = mods_dir(&app, &state, &profile_id, Kind::Mod).await?;
+    require_loader(&profile, Kind::Mod)?;
+    update_mods(&app, mods.parent().ok_or("Invalid game directory")?, &profile).await
+}
+/// The last update back.
+#[tauri::command]
+async fn mods_update_undo(app: tauri::AppHandle, state: tauri::State<'_, State>, profile_id: String) -> Result<(), String> {
+    let _guard = state.install_lock.try_lock().map_err(|_| "An installation or game is already running")?;
+    let (_, mods) = mods_dir(&app, &state, &profile_id, Kind::Mod).await?;
+    mod_updates::undo(mods.parent().ok_or("Invalid game directory")?)?;
+    append_log(&app, "Mod update taken back");
     Ok(())
 }
 
@@ -1054,13 +1231,25 @@ async fn ai_status() -> Result<ai::AiStatus, String> {
     Ok(ai::status().await)
 }
 #[tauri::command]
-async fn ai_quota(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
-    let d = data(&app)?;
-    let q = ai::quota(&d).await?;
-    items::note_premium(&d, q["premium"].as_bool().unwrap_or(false));
-    Ok(q)
+async fn ai_quota(app: tauri::AppHandle, state: tauri::State<'_, State>) -> Result<serde_json::Value, String> {
+    ai::quota(&data(&app)?, &ai_pay(&app, &state).await).await
 }
-/// Every profile's game folder (item designs: picks and Premium noted in the game).
+/// How the AI may be paid: only after the player's own switch his Minecraft account is connected to the OBI server.
+async fn ai_pay(app: &tauri::AppHandle, state: &State) -> ai::Pay {
+    if !data(app).is_ok_and(|d| ai::pay_on(&d)) {
+        return ai::Pay::default();
+    }
+    let account = match account_session(state).await {
+        Ok((me, access)) => state.friends.lock().await.pass(&me, &access).await.ok(),
+        Err(_) => None,
+    };
+    ai::Pay { account, on: true }
+}
+#[tauri::command]
+fn ai_pay_set(app: tauri::AppHandle, on: bool) -> Result<(), String> {
+    ai::set_pay(&data(&app)?, on)
+}
+/// Every profile's game folder (item designs picked in the game).
 fn all_games(app: &tauri::AppHandle) -> Vec<PathBuf> {
     let Ok(Some(config)) = read(app) else { return vec![] };
     config.profiles.iter().filter_map(|p| game_paths(app, &config, p).ok().map(|(_, g)| g)).collect()
@@ -1074,17 +1263,12 @@ fn take_choices(app: &tauri::AppHandle, data: &std::path::Path) {
 #[tauri::command]
 fn items_get(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
     let d = data(&app)?;
-    let games = all_games(&app);
     take_choices(&app, &d);
-    Ok(serde_json::json!({ "items": items::get(&d), "premium": items::premium(&d, games.iter().map(|g| g.as_path())) }))
+    Ok(serde_json::json!({ "items": items::get(&d) }))
 }
 #[tauri::command]
 fn items_save(app: tauri::AppHandle, items: serde_json::Value) -> Result<(), String> {
-    let d = data(&app)?;
-    if !items::premium(&d, all_games(&app).iter().map(|g| g.as_path())) {
-        return Err("Item designs need premium".into());
-    }
-    items::save(&d, &items)
+    items::save(&data(&app)?, &items)
 }
 #[tauri::command]
 fn item_textures(app: tauri::AppHandle, paths: Vec<String>) -> Result<std::collections::BTreeMap<String, String>, String> {
@@ -1106,7 +1290,7 @@ fn item_textures(app: tauri::AppHandle, paths: Vec<String>) -> Result<std::colle
 }
 /// The OBI website (shop, updates, reviews). Only these pages may be opened from the launcher.
 const SITE: &str = "https://obi-client.obiclient.workers.dev";
-const SITE_PAGES: [&str; 6] = ["", "premium.html", "kauf.html?was=premium", "updates.html", "bewertungen.html", "danke.html?beispiel"];
+const SITE_PAGES: [&str; 5] = ["", "credits.html", "updates.html", "bewertungen.html", "danke.html?beispiel"];
 fn site_url(page: &str) -> Result<String, String> {
     if SITE_PAGES.contains(&page) { Ok(format!("{SITE}/{page}")) } else { Err("Unknown page".into()) }
 }
@@ -1116,13 +1300,37 @@ fn open_site(page: String) -> Result<(), String> {
     let url = site_url(&page)?;
     std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url]).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
+/// Redeems a code. OBI and Gumroad codes put credits on the signed-in Minecraft account; anything else is a key with its
+/// own AI requests. Codes from the time of OBI Premium are both. An empty text forgets the key.
 #[tauri::command]
-async fn premium_set(app: tauri::AppHandle, key: String) -> Result<serde_json::Value, String> {
-    let d = data(&app)?;
-    ai::set_premium_key(&d, &key)?;
-    let q = ai::quota(&d).await?;
-    items::note_premium(&d, q["premium"].as_bool().unwrap_or(false));
-    Ok(q)
+async fn credits_redeem(app: tauri::AppHandle, state: tauri::State<'_, State>, code: String) -> Result<serde_json::Value, String> {
+    let (d, code) = (data(&app)?, code.trim());
+    let (mut credits, mut try_key) = (serde_json::Value::Null, true);
+    if shop_code(code) {
+        let (me, access) = account_session(&state).await?;
+        let shop = state.friends.lock().await.redeem(&me, &access, code).await?;
+        credits = shop["tokens"].clone();
+        try_key = shop["premium"] == true;
+    }
+    if !try_key {
+        return Ok(serde_json::json!({ "credits": credits, "key": false }));
+    }
+    let before = ai::saved_key(&d);
+    ai::set_key(&d, code)?;
+    if code.is_empty() {
+        return Ok(serde_json::json!({ "credits": null, "key": true }));
+    }
+    let good = ai::quota(&d, &ai::Pay::default()).await.map(|q| q["premium"] == true);
+    if !matches!(good, Ok(true)) {
+        ai::set_key(&d, before.as_deref().unwrap_or(""))?;
+    }
+    // the credits are on the account already, whatever the AI server says
+    if credits.is_null() { good.map(|key| serde_json::json!({ "credits": null, "key": key })) } else { Ok(serde_json::json!({ "credits": credits, "key": false })) }
+}
+/// OBI-XXXX-XXXX-XXXX-XXXX or a Gumroad key (32 hex characters), as somebody types it.
+fn shop_code(s: &str) -> bool {
+    let c: String = s.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_ascii_uppercase();
+    c.strip_prefix("OBI").is_some_and(|r| r.len() == 16 && s.to_ascii_uppercase().starts_with("OBI")) && !s.contains('_') || (c.len() == 32 && c.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 #[tauri::command]
 async fn ai_plan(
@@ -1134,7 +1342,7 @@ async fn ai_plan(
     if !ai_enabled(&app, &state).await {
         return Err("Studio AI is turned off in the settings".into());
     }
-    ai::plan(&data(&app)?, &area, &text).await
+    ai::plan(&data(&app)?, &ai_pay(&app, &state).await, &area, &text).await
 }
 #[tauri::command]
 async fn ai_design(
@@ -1148,16 +1356,16 @@ async fn ai_design(
     if !ai_enabled(&app, &state).await {
         return Err("Studio AI is turned off in the settings".into());
     }
-    ai::design(&data(&app)?, &kind, &text, &current, &talk.unwrap_or_default()).await
+    ai::design(&data(&app)?, &ai_pay(&app, &state).await, &kind, &text, &current, &talk.unwrap_or_default()).await
 }
 
-/// Changes the picture of the conversation or paints a new one (OBI Premium).
+/// Changes the picture of the conversation or paints a new one (costs credits).
 #[tauri::command]
-async fn ai_picture(app: tauri::AppHandle, state: tauri::State<'_, State>, text: String, image: Option<String>, cutout: bool, ratio: f64) -> Result<serde_json::Value, String> {
+async fn ai_picture(app: tauri::AppHandle, state: tauri::State<'_, State>, text: String, image: Option<String>, cutout: bool, ratio: f64, part: Option<String>) -> Result<serde_json::Value, String> {
     if !ai_enabled(&app, &state).await {
         return Err("Studio AI is turned off in the settings".into());
     }
-    ai::picture(&data(&app)?, &text, image.as_deref(), cutout, ratio).await
+    ai::picture(&data(&app)?, &ai_pay(&app, &state).await, &text, image.as_deref(), cutout, ratio, part.as_deref()).await
 }
 #[tauri::command]
 fn design_list(app: tauri::AppHandle) -> Result<Vec<serde_json::Value>, String> {
@@ -1299,8 +1507,11 @@ fn main() {
             mod_install,
             mod_remove,
             mod_toggle,
-            repair_diagnose,
-            repair_apply,
+            repair_now,
+            repair_undo,
+            mods_update,
+            mods_update_state,
+            mods_update_undo,
             modpack_install,
             mod_import,
             account_status,
@@ -1316,7 +1527,8 @@ fn main() {
             launch,
             ai_status,
             ai_quota,
-            premium_set,
+            ai_pay_set,
+            credits_redeem,
             open_site,
             items_get,
             items_save,
@@ -1340,8 +1552,18 @@ mod tests {
     }
 
     #[test]
+    fn tells_codes_from_keys() {
+        for s in ["OBI-2345-6789-ABCD-EFGH", "obi 2345 6789 abcd efgh", "85DB562A-C11D4B06-A2335A6B-8C079166"] {
+            assert!(super::shop_code(s), "{s}");
+        }
+        for s in ["", "obi-own-0123456789abcdef", "obi-PREMIUM_1234", "OBI-1234"] {
+            assert!(!super::shop_code(s), "{s}");
+        }
+    }
+
+    #[test]
     fn only_obi_pages_open() {
-        assert_eq!(super::site_url("premium.html").unwrap(), "https://obi-client.obiclient.workers.dev/premium.html");
+        assert_eq!(super::site_url("credits.html").unwrap(), "https://obi-client.obiclient.workers.dev/credits.html");
         assert!(super::site_url("https://evil.test").is_err());
         assert!(super::site_url("../x").is_err());
     }

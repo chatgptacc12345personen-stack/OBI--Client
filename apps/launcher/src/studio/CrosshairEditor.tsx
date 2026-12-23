@@ -5,9 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { ClipboardPaste, Copy, Eraser, Gamepad2, RotateCcw } from "lucide-react";
 import * as api from "../api";
 import { COLORS, ColorName } from "./colors";
-import { PremiumLock } from "./premium";
+import More, { Step } from "./More";
 import AiChat, { useAiReady } from "./AiChat";
-import { drawCrosshair } from "./VisualsEditor";
+import { drawCrosshair } from "./OutlineEditor";
 import { applyVisualsRequest, crosshairCode, CROSSHAIRS, parseCrosshairCode, defaultVisuals, normalizeVisuals, palette4, PIXEL_N, Visuals, visualsFiles, visualsForGame } from "./visuals";
 
 type T = (de: string, en: string) => string;
@@ -85,7 +85,7 @@ export default function CrosshairEditor({ t, aiEnabled }: { t: T; aiEnabled: boo
       const cur = normalizeVisuals((await api.visualsGet().catch(() => null)) ?? defaultVisuals());
       const all = normalizeVisuals({ ...cur, crosshair: v.crosshair });
       await api.visualsSave(all, visualsForGame(all), await visualsFiles(all));
-      setStatus(t("Gespeichert. Gilt ab dem nächsten Spielstart (Minecraft 1.21.6 bis 26.4). Nur du siehst es.", "Saved. Applies from the next game start (Minecraft 1.21.6 to 26.4). Only you see it."));
+      setStatus(t("Gespeichert. Gilt ab dem nächsten Spielstart. Nur du siehst es.", "Saved. Applies from the next game start. Only you see it."));
     } catch (e) {
       setStatus(t("Speichern fehlgeschlagen: ", "Saving failed: ") + String(e).slice(0, 120));
     } finally { setBusy(false); }
@@ -113,10 +113,8 @@ export default function CrosshairEditor({ t, aiEnabled }: { t: T; aiEnabled: boo
     <div className="design-editor visuals-editor">
       <section className="design-chat glass" aria-label={t("Fadenkreuz", "Crosshair")}>
         <AiChat t={t} kind="crosshair" aiReady={aiReady} current={() => ({ ...c, pixels: c.pixels ?? null, palette: c.palette ?? null, name: "" })}
-          hello={t("Beschreib dein Fadenkreuz: „kleiner pinker Punkt“, „Herz“, „Stern in Türkis“, „wie ein Zielfernrohr“. Die KI kann auch eigene Pixel-Formen zeichnen.", "Describe your crosshair: \"small pink dot\", \"heart\", \"teal star\", \"like a scope\". The AI can also draw own pixel shapes.")}
           examples={[["kleiner pinker Punkt", "small pink dot"], ["Herz in Rot", "red heart"], ["Stern türkis mit weißem Rand", "teal star with white edge"], ["dünnes Kreuz mit Lücke", "thin cross with a gap"]]}
           placeholder={t("z. B. „Herz in Rot“", "e.g. \"red heart\"")} onWish={onWish} />
-        <PremiumLock t={t}>
         <div className="visuals-controls">
           <h3>{t("Stil", "Style")}</h3>
           <div className="material-row">
@@ -126,16 +124,18 @@ export default function CrosshairEditor({ t, aiEnabled }: { t: T; aiEnabled: boo
             ))}
           </div>
           {c.style !== "vanilla" && c.style !== "pixel" && c.style !== "none" && <>
+            <div className="color-row" role="group" aria-label={t("Farbe", "Color")}>{SWATCH.map((n) => <button key={n} className={"swatch" + (c.color === n ? " chosen" : "")} style={{ background: COLORS[n] }} aria-label={n} aria-pressed={c.color === n} onClick={() => setC({ color: n })} />)}</div>
+            <label>{t("Größe", "Size")}<input type="range" min={c.exact ? 1 : 2} max={c.exact ? 40 : 12} value={c.size} onChange={(e) => setC({ size: +e.target.value })} /></label>
+            <More label={t("Mehr Einstellungen", "More settings")}>
             <label className="check"><input type="checkbox" checked={!!c.smooth} onChange={(e) => setC({ smooth: e.target.checked })} />
               {t("Glatt: echte Rundungen, weiche Kanten statt Pixel-Treppen", "Smooth: real curves, soft edges instead of pixel steps")}</label>
-            <div className="color-row" role="group" aria-label={t("Farbe", "Color")}>{SWATCH.map((n) => <button key={n} className={"swatch" + (c.color === n ? " chosen" : "")} style={{ background: COLORS[n] }} aria-label={n} aria-pressed={c.color === n} onClick={() => setC({ color: n })} />)}</div>
             <label className="check"><input type="checkbox" checked={!!c.exact} onChange={(e) => setC(e.target.checked
               ? { exact: true, size: Math.min(40, c.size * 2), gap: c.gap * 2, thickness: Math.min(8, c.thickness * 2) }
               : { exact: false, size: Math.max(2, Math.min(12, Math.round(c.size / 2))), gap: Math.min(8, Math.round(c.gap / 2)), thickness: Math.max(1, Math.min(3, Math.round(c.thickness / 2))) })} />
               {t("Exakt: echte Bildschirmpixel (feiner, bis zum 1-Pixel-Punkt)", "Exact: real screen pixels (finer, down to a 1-pixel dot)")}</label>
-            <label>{t("Größe", "Size")}<input type="range" min={c.exact ? 1 : 2} max={c.exact ? 40 : 12} value={c.size} onChange={(e) => setC({ size: +e.target.value })} /></label>
             <label>{t("Abstand", "Gap")}<input type="range" min={0} max={c.exact ? 30 : 8} value={c.gap} onChange={(e) => setC({ gap: +e.target.value })} /></label>
             <label>{t("Dicke", "Thickness")}<input type="range" min={1} max={c.exact ? 8 : 3} value={c.thickness} onChange={(e) => setC({ thickness: +e.target.value })} /></label>
+            </More>
           </>}
           {c.style !== "vanilla" && c.style !== "none" && <label className="check"><input type="checkbox" checked={c.outline} onChange={(e) => setC({ outline: e.target.checked })} />{t("Dunkler Rand (besser auf hellem Boden)", "Dark outline (better on bright ground)")}</label>}
           {c.style === "pixel" && <>
@@ -158,12 +158,11 @@ export default function CrosshairEditor({ t, aiEnabled }: { t: T; aiEnabled: boo
             </div>
           </>}
         </div>
-        </PremiumLock>
       </section>
       <section className="design-stage glass">
         <div className="preview-top">
-          <span>{t("Vorschau · groß und unten rechts in echter Größe", "Preview · big, and real size bottom right")}</span>
-          <span className="pixel-tools">
+          <span><Step n={2}>{t("Ansehen", "Look at it")}</Step></span>
+          <span className="back-pick">
             {(Object.keys(BACKS) as Back[]).map((b) => (
               <button key={b} className={"quiet-button" + (back === b ? " chosen" : "")} aria-pressed={back === b} onClick={() => setBack(b)}>
                 {{ sky: t("Himmel", "Sky"), grass: t("Gras", "Grass"), cave: t("Höhle", "Cave"), snow: t("Schnee", "Snow") }[b]}
@@ -172,13 +171,19 @@ export default function CrosshairEditor({ t, aiEnabled }: { t: T; aiEnabled: boo
           </span>
         </div>
         <Preview v={v} back={back} t={t} />
-        <div className="design-actions">
-          <input aria-label={t("Fadenkreuz-Code", "Crosshair code")} value={code} maxLength={2000} placeholder={t("Code einfügen (OBI-X1-…)", "Paste code (OBI-X1-…)")}
-            onChange={(e) => setCode(e.target.value)} />
-          <button className="quiet-button" disabled={!code.trim()} onClick={loadCode}><ClipboardPaste size={14} />{t("Laden", "Load")}</button>
-          <button className="quiet-button" onClick={copyCode}><Copy size={14} />{t("Code kopieren", "Copy code")}</button>
+        <div className="design-actions use-row">
+          <Step n={3} />
           <button className="launch" onClick={save} disabled={busy}><Gamepad2 size={15} />{t("Im Spiel nutzen", "Use in game")}</button>
         </div>
+        <details className="tool-more stage-more">
+          <summary>{t("Code teilen oder laden", "Share or load a code")}</summary>
+          <div className="design-actions">
+            <input aria-label={t("Fadenkreuz-Code", "Crosshair code")} value={code} maxLength={2000} placeholder={t("Code einfügen (OBI-X1-…)", "Paste code (OBI-X1-…)")}
+              onChange={(e) => setCode(e.target.value)} />
+            <button className="quiet-button" disabled={!code.trim()} onClick={loadCode}><ClipboardPaste size={14} />{t("Laden", "Load")}</button>
+            <button className="quiet-button" onClick={copyCode}><Copy size={14} />{t("Code kopieren", "Copy code")}</button>
+          </div>
+        </details>
         <p className="area-note" role="status">{status || t("Nur die Optik des Fadenkreuzes. Keine Zielhilfe, nichts was andere Spieler nicht auch einstellen könnten.", "Only the look of the crosshair. No aim help.")}</p>
       </section>
     </div>

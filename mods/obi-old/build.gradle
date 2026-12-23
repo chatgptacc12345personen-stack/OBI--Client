@@ -121,7 +121,132 @@ def wrapCall = { String text, String call, String wrap ->
     }
     out.toString()
 }
+// Before 1.21 a resource pack must carry exactly the number of its Minecraft version (keep cosmetics.rs, pack_format, the same)
+def packFormat = ['1.15.2': 5, '1.16.1': 5, '1.16.5': 6, '1.17': 7, '1.17.1': 7, '1.18.1': 8, '1.18.2': 8, '1.19.2': 9, '1.19.3': 12, '1.19.4': 13, '1.20.1': 15, '1.20.2': 18, '1.20.4': 22, '1.20.6': 32][mc]
+// The OBI glass menu with armour, item size, zoom and item guard is the shared source of 1.21.11 down to 1.20.1 (older versions
+// keep the menu before it, see src/1.19.4). The names that differ from 1.21.11 in it:
+def rewriteMenu = { String name, String text ->
+    if (pre20 || !name.endsWith('.java')) return text
+    // 1.21.10: the render layers sit in RenderLayer, textures carry their filter themselves
+    text = text.replace('import net.minecraft.client.render.RenderLayers;', 'import net.minecraft.client.render.RenderLayer;')
+        .replace('RenderLayers.entityTranslucentEmissive(', 'RenderLayer.getEntityTranslucentEmissive(')
+        .replace('RenderLayers.entityCutoutNoCull(', 'RenderLayer.getEntityCutoutNoCull(')
+        .replace('PositionedSoundInstance.ui(', 'PositionedSoundInstance.master(')
+        .replace('new ItemStack(Items.DIAMOND_SPEAR)', 'new ItemStack(Kit.tool("spear"))') // no spears yet
+        .replace('mc.options.debugModifierKey.isPressed()', 'InputUtil.isKeyPressed(mc.getWindow(), GLFW.GLFW_KEY_F3)')
+        .replace(' && k.getCategory() != KeyBinding.Category.DEBUG', '')
+    if (name.endsWith('/ZoomGame.java')) text = text.replace('import net.minecraft.client.MinecraftClient;\n', 'import net.minecraft.client.MinecraftClient;\nimport net.minecraft.client.util.InputUtil;\nimport org.lwjgl.glfw.GLFW;\n')
+    if (name.endsWith('/LiveCameraMixin.java') || name.endsWith('/LiveView.java')) text = text.replace('World area, Entity', 'net.minecraft.world.BlockView area, Entity')
+    if (name.endsWith('/LiquidGlass.java')) text = text
+        .replace('TextureSetup.of(world, RenderSystem.getSamplerCache().get(FilterMode.LINEAR))', 'TextureSetup.withoutGlTexture(world)')
+        .replace('pass.bindTexture("InSampler", from.getColorAttachmentView(), RenderSystem.getSamplerCache().get(FilterMode.LINEAR));', 'pass.bindSampler("InSampler", from.getColorAttachmentView());')
+        .replace('        try (var pass = RenderSystem', '        FilterMode was = from.filterMode;\n        from.setFilter(FilterMode.LINEAR);\n        try (var pass = RenderSystem')
+        .replace('            pass.draw(0, 3);\n        }\n', '            pass.draw(0, 3);\n        } finally {\n            if (from == MinecraftClient.getInstance().getFramebuffer()) from.setFilter(was); // the screen stays as it was\n        }\n')
+        .replace('            wanted = true;\n            return', '            soft.setFilter(FilterMode.LINEAR);\n            wanted = true;\n            return')
+    if (name.endsWith('/Still.java')) text = text
+        .replace('.obi$picture();\n', '.obi$picture();\n            view.texture().setTextureFilter(FilterMode.LINEAR, false);\n')
+        .replace('TextureSetup.of(view, RenderSystem.getSamplerCache().get(FilterMode.LINEAR))', 'TextureSetup.withoutGlTexture(view)')
+    if (mc == '1.21.10') return text
+    // 1.21.8: keys and clicks as numbers (own records Click, KeyInput, CharInput), key groups are names, entities draw into a VertexConsumerProvider
+    text = text.replaceAll(/import net\.minecraft\.client\.(gui\.Click|input\.KeyInput|input\.CharInput);\n/, '')
+        .replaceAll(/public boolean (keyPressed|keyReleased)\(KeyInput (\w+)\) \{/, 'public boolean $1(int key, int scan, int modifiers) {\n        KeyInput $2 = new KeyInput(key, scan, modifiers);')
+        .replaceAll(/super\.(keyPressed|keyReleased)\((?:in|input)\)/, 'super.$1(key, scan, modifiers)')
+        .replace('public boolean charTyped(CharInput in) {', 'public boolean charTyped(char letter, int modifiers) {\n        CharInput in = new CharInput(letter, modifiers);')
+        .replaceAll(/matchesKey\((\w+)\)/, 'matchesKey($1.key(), $1.scan())')
+        .replaceAll(/matchesMouse\((\w+)\)/, 'matchesMouse($1.button())')
+        .replaceAll(/(InputUtil\.isKeyPressed\(\S*getWindow\(\)), /, '$1.getHandle(), ')
+    if (name.endsWith('/ObiMenu.java')) text = text
+        .replaceAll(/public boolean mouseClicked\(Click c, boolean (\w+)\) \{/, 'public boolean mouseClicked(double clickX, double clickY, int button) {\n        Click c = new Click(clickX, clickY, button);')
+        .replace('public boolean mouseReleased(Click c) {', 'public boolean mouseReleased(double clickX, double clickY, int button) {\n        Click c = new Click(clickX, clickY, button);')
+        .replace('public boolean mouseDragged(Click c, double dx, double dy) {', 'public boolean mouseDragged(double clickX, double clickY, int button, double dx, double dy) {\n        Click c = new Click(clickX, clickY, button);')
+        .replaceAll(/super\.mouseClicked\(c, \w+\)/, 'super.mouseClicked(clickX, clickY, button)')
+        .replace('super.mouseReleased(c)', 'super.mouseReleased(clickX, clickY, button)')
+        .replace('super.mouseDragged(c, dx, dy)', 'super.mouseDragged(clickX, clickY, button, dx, dy)')
+    if (name.endsWith('/LiquidGlass.java')) text = text.replace('Identifier.ofVanilla("core/screenquad")', 'Identifier.of("obi", "core/glass_blur")')
+        // a draw needs a vertex buffer here, the shader does not read it
+        .replace('VertexFormats.EMPTY, ', 'VertexFormats.POSITION, ').replace('            pass.draw(0, 3);', '            pass.setVertexBuffer(0, RenderSystem.getQuadVertexBuffer());\n            pass.draw(0, 3);')
+    if (name.endsWith('/Keys.java')) text = text
+        .replace('private static final KeyBinding.Category GROUP = KeyBinding.Category.create(Identifier.of("obi", "client"));', '''private static final String GROUP = group();
+
+    /** Minecraft sorts its list by this map and stops when a group is missing in it. */
+    private static String group() {
+        KeyBinding.CATEGORY_ORDER_MAP.putIfAbsent("key.category.obi.client", KeyBinding.CATEGORY_ORDER_MAP.values().stream().max(Integer::compare).orElse(0) + 1);
+        return "key.category.obi.client";
+    }''')
+    if (name.endsWith('/Outfit.java') || name.contains('/mixin/')) text = text
+        .replace('net.minecraft.client.render.command.OrderedRenderCommandQueue', 'net.minecraft.client.render.VertexConsumerProvider')
+        .replace('net/minecraft/client/render/command/OrderedRenderCommandQueue', 'net/minecraft/client/render/VertexConsumerProvider')
+        .replace('OrderedRenderCommandQueue queue', 'VertexConsumerProvider queue')
+        .replace('queue.submitCustom(matrices, ', 'Lines.draw(queue, matrices, ')
+    if (name.contains('/mixin/ItemScale')) text = text
+        .replace('ItemRenderState;render(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;III)V', 'ItemRenderState;render(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;II)V')
+        .replace('int overlay, int outline, Operation', 'int overlay, Operation').replace('light, overlay, outline)', 'light, overlay)')
+        .replace('VertexConsumerProvider;Lnet/minecraft/client/render/state/CameraRenderState;)V', 'VertexConsumerProvider;I)V')
+    if (name.endsWith('/mixin/LiveHandMixin.java')) text = text
+        .replace('VertexConsumerProvider;Lnet/minecraft/client/network', 'VertexConsumerProvider$Immediate;Lnet/minecraft/client/network')
+        .replace('VertexConsumerProvider queue', 'VertexConsumerProvider.Immediate queue')
+    if (name.endsWith('/MenuPictures.java')) text = text
+        .replace('ProfileComponent.ofStatic(', 'new ProfileComponent(')
+        // a player head cannot wear a skin from OBI Studio yet: its face is drawn flat
+        .replace('        Still.draw(g, head(), cx,', '        if (Visuals.current != null && Visuals.current.skin) {\n            float w = size * zoom * 0.8f;\n            Kit.face(g, ObiActor.texture(), cx - w / 2f, cy - w / 2f, w, a);\n            return;\n        }\n        Still.draw(g, head(), cx,')
+    // the counts that wait for the items keep the depth of their slot, or the big items cover them
+    if (stackGui && name.endsWith('/mixin/ItemScaleSlotMixin.java')) text = text.replace('later.add(() -> draw.call(g, font, stack, x, y, count));', 'later.add(de.onyx.cosmetics.compat.SlotDepth.keep(g, () -> draw.call(g, font, stack, x, y, count)));')
+    if (stackGui && name.endsWith('/SkyPictures.java')) text = text.replace('MinecraftClient.getInstance().getWindow().getScaleFactor()', '(float) MinecraftClient.getInstance().getWindow().getScaleFactor()')
+    // 1.21.5 and older: a screen draws its background itself
+    if (stackGui && name.endsWith('/ObiMenu.java')) text = text.replace('        Kit.fit(width, height);\n        Kit.frost = false;\n        if (grab == null)', '        renderBackground(g, mouseX, mouseY, delta);\n        Kit.fit(width, height);\n        Kit.frost = false;\n        if (grab == null)')
+    if (stackGui && name.endsWith('/LiveFigure.java')) text = text.replace('g.addEntity(st, ', 'de.onyx.cosmetics.compat.V.entity(g, st, ')
+    if (name.endsWith('/LiveFigure.java')) text = text.replace('        st.light = 0xF000F0;\n', '').replace('        st.shadowPieces.clear();\n', '').replace('        st.outlineColor = 0;\n', '')
+    if (name.endsWith('/Still.java')) text = text.replace('        st.light = 0xF000F0;\n', '')
+    if (!old0) return text
+    // 1.20.6: item models are named by their item, a model takes its colour as four floats, the shapes use Minecraft's own vertex format
+    if (name.endsWith('/mixin/MenuModelsMixin.java')) text = text.replace('loadInventoryVariantItemModel(Identifier id)', 'addModel(net.minecraft.client.util.ModelIdentifier id)')
+        .replace('loadInventoryVariantItemModel(Identifier.of("obi", "menu/" + name));', 'addModel(de.onyx.cosmetics.compat.V.inventoryModel(new Identifier("obi", "menu/" + name)));')
+        .replace('loadItemModel(Lnet/minecraft/client/util/ModelIdentifier;)V", ordinal = 0', 'addModel(Lnet/minecraft/client/util/ModelIdentifier;)V", ordinal = 2') // the first two come before Fabric's model API is ready
+    if (name.endsWith('/ObiItems.java')) text = text.replace('Identifier.of(ids.get(0))', 'new Identifier(ids.get(0))')
+    if (name.endsWith('/mixin/MenuHudMixin.java')) text = text.replace('RenderTickCounter t, ', 'float t, ')
+    if (name.endsWith('/compat/V.java')) text = text.replace('LightmapTextureManager.MAX_LIGHT_COORDINATE, OverlayTexture.DEFAULT_UV);\n', 'LightmapTextureManager.MAX_LIGHT_COORDINATE, OverlayTexture.DEFAULT_UV, 1f, 1f, 1f, 1f);\n')
+        .replaceFirst(/\n}\s*$/, '''
+
+    /** ModelIdentifier.ofInventoryVariant does not exist yet. */
+    public static net.minecraft.client.util.ModelIdentifier inventoryModel(Identifier id) {
+        return new net.minecraft.client.util.ModelIdentifier(id, "inventory");
+    }
+}
+''')
+    if (name.endsWith('/compat/Programs.java')) text = text.replaceFirst(/(?s)VertexFormat\.builder\(\).*?\.build\(\);/, 'VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL;')
+        .replace('import net.minecraft.client.render.VertexFormatElement;\n', '')
+    if (name.endsWith('/compat/Blur.java')) text = text.replace('Tessellator.getInstance().begin(VertexFormat', 'Tessellator.getInstance().getBuffer();\n        b.begin(VertexFormat').replace('b.vertex(0f, 0f, 0f);', 'b.vertex(0f, 0f, 0f).next();')
+    if (!nbt) return text
+    // 1.20.4: the mouse moves in updateMouse, players have no scale of their own, item data is NBT
+    if (name.endsWith('/mixin/ZoomMouseMixin.java')) text = text.replace('method = "tick"', 'method = "updateMouse"')
+    if (name.endsWith('/LiveFigure.java')) text = text.replace('mc.player.getScale()', '1f')
+    // mirroring with scale() would turn the normals too: Minecraft only changes the positions here, or everything is lit from behind
+    if (name.endsWith('/compat/V.java')) text = text.replace('ms.scale(scale, scale, -scale);', 'ms.multiplyPositionMatrix(new org.joml.Matrix4f().scaling(scale, scale, -scale));')
+    if (name.endsWith('/LiveView.java')) text = text.replace('me instanceof LivingEntity l ? l.getScale() : 1f', '1f')
+    if (name.endsWith('/ItemGuard.java')) text = text.replace('.isInCreativeMode()', '.isCreative()')
+    if (name.endsWith('/Still.java')) text = text.replace('ItemStack.areItemsAndComponentsEqual(', 'ItemStack.canCombine(')
+    if (name.endsWith('/ObiMenu.java')) text = text.replace('renderPanoramaBackground(g, delta)', 'renderBackgroundTexture(g)')
+    if (name.endsWith('/MenuPictures.java')) text = text.replaceAll(/import net\.minecraft\.component\.type\.\w+;\n/, '')
+        .replaceFirst(/JACKET\.set\(DataComponentTypes\.DYED_COLOR, new DyedColorComponent\(0xE0A0FF(, true)?\)\);/, 'JACKET.getOrCreateSubNbt("display").putInt("color", 0xE0A0FF);')
+        .replaceFirst(/(?s)        ProfileComponent p = .*?head\.set\(DataComponentTypes\.PROFILE, p\);\n/, '        head.getOrCreateNbt().put("SkullOwner", net.minecraft.nbt.NbtHelper.writeGameProfile(new net.minecraft.nbt.NbtCompound(), mc.getGameProfile()));\n')
+    // 1.20.1: no GUI sprites, the crosshair is the first picture of icons.png
+    if (pre2 && name.endsWith('/compat/V.java')) text = text.replace('g.drawGuiTexture(id, x, y, w, h);', 'g.drawTexture(new Identifier("textures/gui/icons.png"), x, y, 0, 0, w, h);')
+    if (pre2 && name.endsWith('/ObiMenu.java')) text = text.replace('renderBackground(g, mouseX, mouseY, delta);\n        Kit.fit', 'renderBackground(g);\n        Kit.fit')
+    // 1.20.2: a slot draws its item in one way only, the kinds of toasts are fixed (one that is hardly ever seen is replaced)
+    if (pre3 && name.endsWith('/ItemGuardHint.java')) text = text.replace('new SystemToast.Type()', 'SystemToast.Type.NARRATOR_TOGGLE')
+    if (pre3 && name.endsWith('/mixin/ItemScaleSlotMixin.java')) text = text.replaceFirst(/(?s)    @WrapOperation\([^\n]*drawItemWithoutEntity.*?\n    }\n\n?/, '')
+    if (name.endsWith('/GlassMenuTest.java')) text = text.replace('diamond_sword[minecraft:damage=300]', 'diamond_sword{Damage:300}').replace('diamond_axe\\",count:1', 'diamond_axe\\",Count:1b')
+    text
+}
 def rewrite0 = { String name, String text ->
+    text = rewriteMenu(name, text)
+    // 1.20.2 to 1.21.5: Screen.render draws the background (blur) itself, over what is there already. Background first, then only the buttons
+    if (stackGui && !pre2 && name.endsWith('/mixin/GameMenuScreenMixin.java')) text = text.replace('        ObiPause.render(g, this.width', '        this.renderBackground(g, mouseX, mouseY, delta);\n        ObiPause.render(g, this.width')
+        .replace('        super.render(g, mouseX, mouseY, delta);', '        for (var c : this.children()) if (c instanceof net.minecraft.client.gui.Drawable d) d.render(g, mouseX, mouseY, delta);')
+    if (packFormat && name.endsWith('/ItemDesigns.java')) text = text.replace('\\"pack_format\\":34,\\"supported_formats\\":[34,999],\\"min_format\\":34,\\"max_format\\":999', '\\"pack_format\\":' + packFormat)
+    // the FPS measurement of the game test: before 1.21.2 the limits sit in the window, not in options with an AFK limit
+    if (old3 && name.endsWith('/GlassMenuTest.java')) text = text.replaceAll(/import net\.fabricmc\.fabric[^\n]*\n/, '').replace(' implements FabricClientGameTest', '').replace('    @Override\n    public void runTest', '    public void runTest').replace('ClientGameTestContext', 'LegacyTest')
+    if (old1 && name.endsWith('/VersionTest.java')) text = text.replaceFirst(/c\.options\.getEnableVsync\(\).*MINIMIZED\);/, 'c.getWindow().setVsync(false); c.getWindow().setFramerateLimit(260);')
     // 1.19.4: the own DrawContext (compat) everywhere, also in the compat files
     if (pre20 && name.endsWith('.java') && !name.endsWith('compat/DrawContext.java')) text = text.replace('net.minecraft.client.gui.DrawContext', 'de.onyx.cosmetics.compat.DrawContext')
     if (!stackGui || !name.endsWith('.java') || name.contains('/compat/')) return text
@@ -142,14 +267,20 @@ def rewrite0 = { String name, String text ->
     if (old4) {
         // 1.21.4: no RenderPipelines yet, older names for item modes, model parts, render states and textures
         text = text.replace('import net.minecraft.client.gl.RenderPipelines;\n', '')
+            .replace('Lnet/minecraft/item/ItemDisplayContext;Lnet/minecraft/client/util/math/MatrixStack;', 'Lnet/minecraft/item/ModelTransformationMode;ZLnet/minecraft/client/util/math/MatrixStack;')
             .replace('ItemDisplayContext', 'ModelTransformationMode')
             .replace('.applyTransform(', '.rotate(')
             .replace('inv.getSelectedSlot()', 'inv.selectedSlot')
             .replace('this.lastHeadYaw', 'this.prevHeadYaw').replace('this.lastPitch', 'this.prevPitch')
             .replace('s.limbSwingAmplitude', 's.limbAmplitudeMultiplier')
+            .replace('me.lastX', 'me.prevX').replace('me.lastY', 'me.prevY').replace('me.lastZ', 'me.prevZ')
+            .replace('l.relativeHeadYaw', 'l.yawDegrees')
+            .replace('new DyedColorComponent(0xE0A0FF)', 'new DyedColorComponent(0xE0A0FF, true)')
             .replace('img.imageId()', 'img.pointer')
             .replace('st.entityType = EntityType.ITEM;\n', '')
             .replace('getItemModelManager().clearAndUpdate(', 'getItemModelManager().update(')
+            // 1.21.4: only the method with the hand notes FIXED, without it flat items are seen from behind
+            .replace('ModelTransformationMode.FIXED, mc.world, null, 0)', old3 ? 'ModelTransformationMode.FIXED, mc.world, null, 0)' : 'ModelTransformationMode.FIXED, false, mc.world, null, 0)')
             .replace('updateForLivingEntity(backItem, weapon, ModelTransformationMode.FIXED, mc.player)', 'updateForLivingEntity(backItem, weapon, ModelTransformationMode.FIXED, false, mc.player)')
             .replace('super(() -> name, img);', 'super(img);')
             .replace('ScreenshotRecorder.takeScreenshot(mc.getFramebuffer(), img -> Util.getIoWorkerExecutor().execute(() -> save(img, icon, big)));',
@@ -162,6 +293,7 @@ def rewrite0 = { String name, String text ->
             .replace('mc.getItemModelManager().update(st.itemRenderState, stack, ModelTransformationMode.FIXED, mc.world, null, 0);',
                      'st.model = mc.getItemRenderer().getModel(stack, mc.world, null, 0);')
             .replace('if (st.itemRenderState.isEmpty()) return;', 'if (stack.isEmpty()) return;')
+            .replace('        if (st.itemRenderState.isEmpty()) return false;\n', '')
             .replace('de.onyx.cosmetics.compat.V.box(st.itemRenderState)', 'de.onyx.cosmetics.compat.V.box(st)')
             .replace('import net.minecraft.client.render.item.ItemRenderState;\n', '')
             .replace('    private final ItemRenderState backItem = new ItemRenderState();\n', '')
@@ -197,6 +329,12 @@ def rewrite0 = { String name, String text ->
             .replace('m.getRootPart().traverse().forEach(part -> part.resetTransform());',
                      'java.util.stream.Stream.of(m.head, m.hat, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg, m.jacket, m.leftSleeve, m.rightSleeve, m.leftPants, m.rightPants).flatMap(net.minecraft.client.model.ModelPart::traverse).forEach(part -> part.resetTransform());')
             .replace('.setPaddlesMoving(', '.setPaddleMovings(')
+            .replace('CallbackInfoReturnable<Float> cir) {\n        if (!changingFov', 'CallbackInfoReturnable<Double> cir) {\n        if (!changingFov').replace('float fov = cir.getReturnValueF()', 'float fov = (float) cir.getReturnValueD()').replace('cir.setReturnValue(zoomed)', 'cir.setReturnValue((double) zoomed)')
+            .replace('g.drawStackOverlay(', 'g.drawItemInSlot(').replace('DrawContext;drawStackOverlay(', 'DrawContext;drawItemInSlot(')
+            .replace('stack.getItemName()', 'stack.getName()')
+            .replace('g.drawGuiTexture(net.minecraft.client.render.RenderLayer::getGuiTextured, ', 'de.onyx.cosmetics.compat.V.sprite(g, ')
+            .replaceAll(/ *mc\.getInactivityFpsLimiter\(\)\.onInput\(\);[^\n]*\n/, '')
+            .replace('st.set(DataComponentTypes.ITEM_MODEL, Identifier.of("obi", "menu/" + name));', 'LegacyItems.mark(st, Identifier.of("obi", "menu/" + name));')
             .replace('RenderPhase.POSITION_COLOR_PROGRAM', 'RenderPhase.COLOR_PROGRAM')
             // the model-view stack only takes effect with applyModelViewMatrix (gone in 1.21.2): sky dome, ground effects, shader sky
             .replaceAll(/(?m)^(\s*)(mv\.(?:mul|scale)\([^\n]*\);|mv\.popMatrix\(\);)$/, '$1$2\n$1RenderSystem.applyModelViewMatrix();')
@@ -222,6 +360,16 @@ def rewrite0 = { String name, String text ->
 
     public static Pick pick(ItemStack stack, ''')
     }
+    // 1.21.1 to 1.20.1: the pictures of the OBI menu have models of their own (MenuModelsMixin); 1.19.4 and older keep the old menu
+    if (old1 && !pre20) text = text.replace('st.model = mc.getItemRenderer().getModel(stack, mc.world, null, 0);', 'st.model = LegacyItems.own(stack, mc.getItemRenderer().getModel(stack, mc.world, null, 0));')
+            .replace('if (p instanceof Model m && !m.id().getNamespace().equals("onyx")) return null;', 'if (p instanceof Model m && !m.id().getNamespace().equals("onyx") && !m.id().getNamespace().equals("obi")) return null;')
+            .replace('    static Identifier modelKey(ItemStack stack) {', '''    /** The model a menu picture is drawn with: 1.21.1 looks models up by item only. */
+    static BakedModel own(ItemStack stack, BakedModel model) {
+        BakedModel m = pick(stack, net.minecraft.client.render.model.json.ModelTransformationMode.FIXED, Use.NONE) instanceof Model o ? baked(o.id()) : null;
+        return m != null ? m : model;
+    }
+
+    static Identifier modelKey(ItemStack stack) {''')
     if (old0) {
         // 1.20.6: every vertex ends with next(), buffers come from the Tessellator, identifiers are made with new
         text = text.replace('Identifier.ofVanilla(', 'Identifier.of("minecraft", ')
@@ -259,7 +407,7 @@ def rewrite0 = { String name, String text ->
             // the other vertices: next() at the end of each
             .replace('.normal((blur + 0.1f) / 127f, (ring + 0.1f) / 127f, (extra + 0.1f) / 127f);', '.normal((blur + 0.1f) / 127f, (ring + 0.1f) / 127f, (extra + 0.1f) / 127f).next();')
             .replace('.normal(entry, nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]);', '.normal(entry, nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]).next();')
-            .replace('(x, y, z, c) -> vc.vertex(entry, x, y, z).color(c),', '(x, y, z, c) -> vc.vertex(entry, x, y, z).color(c).next(),')
+            .replace('else vc.vertex(entry, x, y, z).color(c);', 'else vc.vertex(entry, x, y, z).color(c).next();')
             .replaceAll(/(b\.vertex\(p\[[ijk] \* 3\], p\[[ijk] \* 3 \+ 1\], p\[[ijk] \* 3 \+ 2\]\)\.color\(c\[[ijk]\]\));/, '$1.next();')
             .replace('.color(m.argb(i, 1));', '.color(m.argb(i, 1)).next();')
             .replace('.color((Math.round((float) a * 255f) << 24) | (c & 0xFFFFFF))));', '.color((Math.round((float) a * 255f) << 24) | (c & 0xFFFFFF)).next()));')
@@ -404,6 +552,7 @@ def rewrite0 = { String name, String text ->
 // last pass, also over the compat files: 1.19.3 names for what the rules above produce
 def rewrite = { String name, String text0 ->
     def text = rewrite0(name, text0)
+    if (pre20 && name.endsWith("/OnyxCosmetics.java")) text = text.replace("        ItemGuard.load();\n", "") // no item guard before 1.20 yet
     if (pre19 && name.endsWith('.java')) text = text
             .replace('net/minecraft/client/render/model/json/ModelTransformationMode;', 'net/minecraft/client/render/model/json/ModelTransformation\$Mode;')
             .replace('import net.minecraft.client.render.model.json.ModelTransformationMode;', 'import net.minecraft.client.render.model.json.ModelTransformation;')
@@ -432,6 +581,9 @@ def rewrite = { String name, String text0 ->
             .replace('matrices.multiply(new org.joml.Quaternionf().fromAxisAngleDeg(ax[0], ax[1], ax[2], spin));', 'matrices.multiply(de.onyx.cosmetics.compat.J.q(new org.joml.Quaternionf().fromAxisAngleDeg(ax[0], ax[1], ax[2], spin)));')
             .replace('mv.multiply(mc.gameRenderer.getCamera().getRotation().conjugate(new Quaternionf()));', 'mv.multiply(de.onyx.cosmetics.compat.J.conjugate(mc.gameRenderer.getCamera().getRotation()));')
             .replace('if (params != null) params.set(extra);', 'if (params != null) params.set(de.onyx.cosmetics.compat.J.mc(extra));')
+            // wings and crown under a shader pack (Outfit.packCorner)
+            .replace('        e.getNormalMatrix().transform(0f, -1f, 0f, v)', '        de.onyx.cosmetics.compat.J.of(e.getNormalMatrix()).transform(0f, -1f, 0f, v)')
+            .replace('        Matrix4f here = e.getPositionMatrix();\n', '        Matrix4f here = de.onyx.cosmetics.compat.J.of(e.getPositionMatrix());\n')
             // Outfit's pen: the entry's matrices once as JOML, then per corner without new objects
             .replace('        private int k;\n\n        Pen(MatrixStack.Entry e,', '        private int k;\n        private final Matrix4f pm;\n        private final org.joml.Matrix3f nm;\n\n        Pen(MatrixStack.Entry e,')
             .replace('            this.e = e;\n            this.vc = vc;\n', '            this.e = e;\n            this.pm = de.onyx.cosmetics.compat.J.of(e.getPositionMatrix());\n            this.nm = de.onyx.cosmetics.compat.J.of(e.getNormalMatrix());\n            this.vc = vc;\n')
@@ -452,6 +604,7 @@ def rewrite = { String name, String text0 ->
             .replace('net.minecraft.server.command.PublishCommand.getStartedText(port)', 'Text.translatable("commands.publish.started", port)')
             .replace('mc.getAbuseReportContext().tryShowDraftScreen(mc, sc, () -> leaveWorld(mc), true);', 'leaveWorld(mc); // 1.19.2 keeps no report drafts')
             .replace('int now = mc.getCurrentFps();', 'int now = MinecraftClient.currentFps;')
+            .replace('c.getCurrentFps()', 'MinecraftClient.currentFps')
             .replace('super(w, new GameProfile(UUID.randomUUID(), "OBI"));', 'super(w, new GameProfile(UUID.randomUUID(), "OBI"), null);')
             .replaceAll(/\.program\(/, '.shader(')
     // mixins see Minecraft's own Matrix4f in the methods they change
@@ -813,9 +966,13 @@ def rewrite = { String name, String text0 ->
     }
     text
 }
+// Up to 1.20.6 a shader sets the blending of its file when it is bound after one with another blending, over what the render layer
+// has set. OBI's shaders name the same as all of Minecraft's, or the vignette turns the world black and the glint hides its item.
+def sameBlend = { String text -> text.replaceFirst(/(?s)"blend":\s*\{.*?\}/, '"blend": { "func": "add", "srcrgb": "srcalpha", "dstrgb": "1-srcalpha" }') }
 wanted.each { name, from ->
     def to = new File(merged, name)
-    def text = name.endsWith('.java') ? rewrite(name, from.getText('UTF-8')) : null
+    def text = name.endsWith('.java') ? rewrite(name, from.getText('UTF-8').replace('\r\n', '\n')) : null // Git on Windows checks out CRLF, the rules look for LF
+    if (old0 && !pre20 && name ==~ '.*/shaders/core/obi_\\w+\\.json') text = sameBlend(from.getText('UTF-8'))
     if (text != null && text != from.getText('UTF-8')) {
         if (!to.isFile() || to.getText('UTF-8') != text) { to.parentFile.mkdirs(); to.setText(text, 'UTF-8') }
         return
@@ -856,7 +1013,7 @@ dependencies {
     }
     if (pre116) {
         // the whole 1.15 Fabric API does not start with today's loader (an ambiguous accessor in fabric-object-builder)
-        nested.each { prodMods(it) { exclude group: 'net.fabricmc', module: 'fabric-loader' } }
+        (nested + (old3 ? obiApiModules(baseApi, ['fabric-lifecycle-events-v1']) : [])).each { prodMods(it) { exclude group: 'net.fabricmc', module: 'fabric-loader' } }
     } else {
         prodMods("net.fabricmc.fabric-api:fabric-api:${apiOf(game, api)}") { exclude group: 'net.fabricmc', module: 'fabric-loader' } // old Fabric API pulls an old loader along
     }
@@ -883,8 +1040,41 @@ tasks.register('remapGametestJar', net.fabricmc.loom.task.RemapJarTask) {
     archiveClassifier = 'gametest'
     classpath.from sourceSets.gametest.compileClasspath
 }
+// 1.15.2: yarn gives these fields an intermediary name, but the real game keeps their plain one, so the finished jar would not
+// start. The numbers are unique, so every text in the constant pool of a class (names, mixin targets) can be put right.
+def plain1152 = [field_22759: 'height', field_22760: 'x', field_22761: 'y', field_22763: 'active', field_22764: 'visible', field_22789: 'width', field_22790: 'height',
+    field_22541: 'SRC_ALPHA', field_22534: 'ONE', field_22518: 'ONE', field_22527: 'ZERO']
+def plainNames = { byte[] cls ->
+    def src = new DataInputStream(new ByteArrayInputStream(cls)), bytes = new ByteArrayOutputStream(), to = new DataOutputStream(bytes)
+    to.writeLong(src.readLong()) // magic and version
+    int n = src.readUnsignedShort()
+    to.writeShort(n)
+    for (int i = 1; i < n; i++) {
+        int tag = src.readUnsignedByte()
+        to.writeByte(tag)
+        if (tag == 1) to.writeUTF(src.readUTF().replaceAll(/field_\d+/) { plain1152[it] ?: it })
+        else to.write(src.readNBytes(tag in [7, 8, 16, 19, 20] ? 2 : tag == 15 ? 3 : tag in [5, 6] ? 8 : 4))
+        if (tag in [5, 6]) i++ // long and double take two places
+    }
+    to.write(src.readAllBytes())
+    bytes.toByteArray()
+}
+if (mc == '1.15.2') [tasks.named('remapJar'), tasks.named('remapGametestJar')].each { t -> t.configure { doLast {
+    def jar = archiveFile.get().asFile, fixed = new File(jar.path + '.tmp')
+    new java.util.zip.ZipFile(jar).withCloseable { zip ->
+        new java.util.zip.ZipOutputStream(fixed.newOutputStream()).withCloseable { z ->
+            zip.entries().each { e ->
+                z.putNextEntry(new java.util.zip.ZipEntry(e.name))
+                def data = zip.getInputStream(e).bytes
+                z.write(e.name.endsWith('.class') ? plainNames(data) : data)
+                z.closeEntry()
+            }
+        }
+    }
+    java.nio.file.Files.move(fixed.toPath(), jar.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+} } }
 tasks.register('prodClient', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
-    mods.from remapGametestJar, configurations.prodMods, file("../../apps/launcher/src-tauri/resources/mods/obi-${mc}.jar")
+    mods.from remapGametestJar, configurations.prodMods, project.hasProperty('jar') ? file(project.property('jar')) : file("../../apps/launcher/src-tauri/resources/mods/obi-${mc}.jar") // -Pjar: the one just built
     if (project.hasProperty('extra')) mods.from fileTree(project.property('extra')) // other mods to try it with, e.g. Sodium
     jvmArgs.add '-Dfabric.client.gametest'
     runDir = file("build/$mc/prod-$game")

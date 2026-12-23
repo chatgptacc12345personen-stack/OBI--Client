@@ -1,11 +1,14 @@
 package de.onyx.cosmetics.compat;
 
 import de.onyx.cosmetics.Outfit;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.DiffuseLighting;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
+import net.minecraft.client.render.TexturedRenderLayers;
+import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
@@ -49,6 +52,8 @@ public final class V {
         ms.translate(0f, yPivot, 0f);
         ms.scale(1f, 1f, -1f);
         DiffuseLighting.method_34742();
+        // a new model is a baby until somebody says otherwise: half the size and a big head
+        m.child = false;
         // 1.21.1: hat, jacket, sleeves and trouser legs are no children of head, body, arms and legs yet
         m.hat.copyTransform(m.head);
         m.jacket.copyTransform(m.body);
@@ -93,7 +98,8 @@ public final class V {
                 }
             }
         }
-        if (b[0] > b[3]) return new Box(0, 0, 0, 1, 1, 1);
+        // chest, shield and the like draw themselves: one block
+        if (b[0] > b[3]) for (int k = 0; k < 8; k++) { v.set((k & 1) - 0.5f, ((k >> 1) & 1) - 0.5f, ((k >> 2) & 1) - 0.5f).mulPosition(m); grow(b, v.x, v.y, v.z); }
         return new Box(b[0], b[1], b[2], b[3], b[4], b[5]);
     }
 
@@ -124,6 +130,74 @@ public final class V {
         g.draw();
         DiffuseLighting.enableGuiDepthLighting();
         ms.pop();
+    }
+
+    /** An item in the menu (Still) around cx, cy in the current pose, turned by rot, moved by offset; a = how visible. */
+    public static void still(DrawContext g, de.onyx.cosmetics.compat.state.ItemEntityRenderState st, Quaternionf rot, Vector3f offset, float cx, float cy, float scale, float a) {
+        g.draw();
+        freshDepth();
+        MatrixStack ms = g.getMatrices();
+        ms.push();
+        ms.translate(cx, cy, FAR);
+        ms.scale(scale, scale, -scale);
+        ms.translate(offset.x(), offset.y(), offset.z());
+        ms.multiply(rot);
+        DiffuseLighting.method_34742();
+        if (a < 1f) RenderSystem.setShaderColor(1f, 1f, 1f, a);
+        VertexConsumerProvider vcp = g.getVertexConsumers();
+        MinecraftClient.getInstance().getItemRenderer().renderItem(st.stack, net.minecraft.client.render.model.json.ModelTransformationMode.FIXED, false, ms, a < 1f ? fading(vcp) : vcp,
+                LightmapTextureManager.MAX_LIGHT_COORDINATE, OverlayTexture.DEFAULT_UV, st.model);
+        g.draw();
+        if (a < 1f) RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        DiffuseLighting.enableGuiDepthLighting();
+        ms.pop();
+    }
+
+    /** Far behind the texts that follow, in front of nothing: the depth is empty when a model is drawn. */
+    private static final float FAR = -5000f;
+
+    /** Blocks are drawn without blending; while they fade they take the layer of the other items. */
+    private static VertexConsumerProvider fading(VertexConsumerProvider vcp) {
+        return layer -> vcp.getBuffer(layer == TexturedRenderLayers.getEntityCutout() ? TexturedRenderLayers.getItemEntityTranslucentCull() : layer);
+    }
+
+    /**
+     * Your player in the box, cut off at its edges; bodyYaw = where it looks to, head and body the same. 1.21.1 draws from the
+     * player itself, so its angles are lent for this moment and given back.
+     */
+    public static void player(DrawContext g, net.minecraft.client.network.AbstractClientPlayerEntity e, float scale, Vector3f offset, Quaternionf rot, float bodyYaw, int x1, int y1, int x2, int y2) {
+        g.enableScissor(x1, y1, x2, y2);
+        g.draw();
+        freshDepth();
+        MatrixStack ms = g.getMatrices();
+        ms.push();
+        ms.loadIdentity();
+        ms.translate((x1 + x2) / 2f, (y1 + y2) / 2f, FAR);
+        ms.scale(scale, scale, -scale);
+        ms.translate(offset.x(), offset.y(), offset.z());
+        ms.multiply(rot);
+        DiffuseLighting.method_34742();
+        float body = e.bodyYaw, body0 = e.prevBodyYaw, head = e.headYaw, head0 = e.prevHeadYaw, yaw = e.getYaw(), yaw0 = e.prevYaw, pitch = e.getPitch(), pitch0 = e.prevPitch;
+        e.bodyYaw = e.prevBodyYaw = e.headYaw = e.prevHeadYaw = e.prevYaw = bodyYaw;
+        e.setYaw(bodyYaw);
+        e.setPitch(0f);
+        e.prevPitch = 0f;
+        try {
+            MinecraftClient.getInstance().getEntityRenderDispatcher().getRenderer(e).render(e, bodyYaw, 1f, ms, g.getVertexConsumers(), LightmapTextureManager.MAX_LIGHT_COORDINATE);
+            g.draw();
+        } finally {
+            e.bodyYaw = body;
+            e.prevBodyYaw = body0;
+            e.headYaw = head;
+            e.prevHeadYaw = head0;
+            e.setYaw(yaw);
+            e.prevYaw = yaw0;
+            e.setPitch(pitch);
+            e.prevPitch = pitch0;
+        }
+        DiffuseLighting.enableGuiDepthLighting();
+        ms.pop();
+        g.disableScissor();
     }
 
     /** Leave the world like the pause menu of this version; the caller opens the next screen. */
@@ -157,6 +231,14 @@ public final class V {
         g.drawTexture(id, x, y, w, h, u, v, regionW, regionH, texW, texH);
         g.setShaderColor(1f, 1f, 1f, 1f);
         com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+    }
+
+    /** Like drawGuiTexture(RenderPipelines.GUI_TEXTURED, ...) of newer versions. */
+    public static void sprite(DrawContext g, Identifier id, int x, int y, int w, int h) {
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        g.drawGuiTexture(id, x, y, w, h);
+        RenderSystem.disableBlend();
     }
 
     /** NativeImage of 1.21.1 keeps colours as ABGR; newer versions take ARGB. */

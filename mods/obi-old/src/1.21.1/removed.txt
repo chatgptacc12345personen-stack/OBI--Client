@@ -10,3 +10,9 @@ main/resources/assets/obi/shaders/core/sky_pattern.vsh
 main/resources/assets/obi/shaders/core/sky_pattern.fsh
 main/resources/assets/obi/shaders/core/sky_pattern.json
 main/resources/assets/obi/shaders/include/sky_patterns.glsl
+main/resources/assets/obi/shaders/core/glass.fsh
+main/resources/assets/obi/shaders/core/glass.json
+main/resources/assets/obi/shaders/core/glass_blur.vsh
+main/resources/assets/obi/shaders/core/glass_blur.fsh
+main/resources/assets/obi/shaders/core/glass_blur.json
+main/java/de/onyx/cosmetics/mixin/ItemScaleBodyMixin.java

@@ -235,7 +235,7 @@ pub fn skin_worn(data: &Path) -> Option<serde_json::Value> {
     let png = std::fs::read(dir(data).join(SKIN_PNG)).ok()?;
     Some(serde_json::json!({ "png": png, "slim": g["slim"] }))
 }
-const MOD_FILE: &str = "obi-cosmetics.jar";
+pub const MOD_FILE: &str = "obi-cosmetics.jar";
 pub const CONFIG_DIR: &str = "config/obi-cosmetics";
 // before the rename (0.0.7 and older)
 const OLD_PACK_DIR: &str = "ONYX-Designs";
@@ -1024,6 +1024,35 @@ fn sky_library(data: &Path) -> serde_json::Value {
     serde_json::Value::Array(out)
 }
 
+/// Before 1.21 a resource pack must carry exactly the number of its Minecraft version, otherwise the game
+/// takes it off the list when it starts. Keep packFormat in mods/obi-old/build.gradle the same.
+fn pack_format(version: &str) -> Option<u32> {
+    Some(match version {
+        "1.15.2" | "1.16.1" => 5,
+        "1.16.5" => 6,
+        "1.17" | "1.17.1" => 7,
+        "1.18.1" | "1.18.2" => 8,
+        "1.19.2" => 9,
+        "1.19.3" => 12,
+        "1.19.4" => 13,
+        "1.20.1" => 15,
+        "1.20.2" => 18,
+        "1.20.4" => 22,
+        "1.20.6" => 32,
+        _ => return None,
+    })
+}
+
+/// pack.mcmeta for the version this mod jar belongs to: every version takes the pack without "made for another version".
+fn pack_meta(jar: Option<&[u8]>) -> serde_json::Value {
+    let version = jar.and_then(|j| MODS.iter().find(|(_, m)| *m == j)).map(|(v, _)| *v);
+    match version.and_then(pack_format) {
+        Some(n) => serde_json::json!({ "pack": { "description": "OBI Client designs (generated)", "pack_format": n } }),
+        // old and new way to name the format
+        None => serde_json::json!({ "pack": { "description": "OBI Client designs (generated)", "pack_format": 34, "supported_formats": [34, 999], "min_format": 34, "max_format": 999 } }),
+    }
+}
+
 pub fn apply(data: &Path, game: &Path, jar: Option<&[u8]>) -> Result<Vec<String>, String> {
     let mod_ok = jar.is_some();
     take_game_choice(data, game);
@@ -1199,7 +1228,8 @@ pub fn apply(data: &Path, game: &Path, jar: Option<&[u8]>) -> Result<Vec<String>
     let any_item = mod_ok && items.as_object().is_some_and(|o| !o.is_empty());
     let items_file = game.join(CONFIG_DIR).join("items.json");
     if mod_ok {
-        let v = serde_json::json!({ "version": 1, "items": items, "premium": crate::items::premium(data, std::iter::once(game)) });
+        // "premium": item designs are for everybody since December 2026, but OBI mods up to 1.0.5 still look for it
+        let v = serde_json::json!({ "version": 1, "items": items, "premium": true });
         write(&items_file, &serde_json::to_vec(&v).map_err(|e| e.to_string())?)?;
     } else {
         let _ = std::fs::remove_file(&items_file);
@@ -1210,9 +1240,7 @@ pub fn apply(data: &Path, game: &Path, jar: Option<&[u8]>) -> Result<Vec<String>
     }
     let any_pack = any_sword || any_tool || any_texture || any_weapon || any_item;
     if any_pack {
-        // old and new way to name the format: every version the mod runs in takes the pack without "made for another version"
-        let meta = serde_json::json!({ "pack": { "description": "OBI Client designs (generated)", "pack_format": 34, "supported_formats": [34, 999], "min_format": 34, "max_format": 999 } });
-        write(&pack.join("pack.mcmeta"), &serde_json::to_vec_pretty(&meta).map_err(|e| e.to_string())?)?;
+        write(&pack.join("pack.mcmeta"), &serde_json::to_vec_pretty(&pack_meta(jar)).map_err(|e| e.to_string())?)?;
     }
     set_pack_enabled(&game.join("options.txt"), any_pack)?;
 
@@ -1447,6 +1475,18 @@ fn set_pack_enabled(options: &Path, on: bool) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn every_version_accepts_the_pack() {
+        for (v, n) in [("1.15", 5), ("1.16.1", 5), ("1.16.4", 6), ("1.17", 7), ("1.18", 8), ("1.19", 9), ("1.19.3", 12), ("1.19.4", 13), ("1.20", 15), ("1.20.2", 18), ("1.20.3", 22), ("1.20.6", 32)] {
+            let m = super::pack_meta(super::mod_jar(v));
+            assert_eq!(m["pack"]["pack_format"], n, "{v}");
+            assert!(m["pack"].get("supported_formats").is_none(), "{v}");
+        }
+        for v in ["1.21", "1.21.8", "1.21.11", "26.1.2", "26.4.1"] {
+            assert_eq!(super::pack_meta(super::mod_jar(v))["pack"]["max_format"], 999, "{v}");
+        }
+    }
+
     #[test]
     fn every_version_gets_its_own_mod() {
         for v in ["1.15", "1.15.1", "1.15.2", "1.16", "1.16.1", "1.16.2", "1.16.3", "1.16.4", "1.16.5", "1.17", "1.17.1", "1.18", "1.18.1", "1.18.2", "1.19", "1.19.1", "1.19.2", "1.19.3", "1.19.4", "1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.6", "1.21", "1.21.1", "1.21.3", "1.21.4", "1.21.5", "1.21.6", "1.21.7", "1.21.8", "1.21.9", "1.21.10", "1.21.11", "26.1", "26.1.2", "26.2", "26.3", "26.4", "26.4.1"] {
@@ -1817,7 +1857,6 @@ mod tests {
     fn item_designs_reach_the_game() {
         let (data, game) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
         crate::items::save(data.path(), &serde_json::json!({ "obsidian": { "style": "e_heart", "c1": "111111", "c2": "ff0033", "move": true } })).unwrap();
-        crate::items::note_premium(data.path(), true);
         assert!(list(data.path()).unwrap().is_empty()); // the choice is no Studio design
         let notes = apply(data.path(), game.path(), mod_jar("1.21.11")).unwrap();
         assert!(notes.contains(&"items".to_string()));

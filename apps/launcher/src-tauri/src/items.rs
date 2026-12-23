@@ -1,4 +1,4 @@
-//! Item designs (OBI Premium): one look per item (end crystal, totem, obsidian, …), chosen in the launcher or
+//! Item designs: one look per item (end crystal, totem, obsidian, …), chosen in the launcher or
 //! in the game. Only the choice is stored here ({slot: {style, c1, c2, move}}); the OBI mod paints the textures
 //! from the player's own Minecraft files when the game starts. Minecraft's textures never leave the PC.
 use base64::Engine;
@@ -6,31 +6,6 @@ use std::io::Read;
 use std::path::Path;
 
 const FILE: &str = "item-designs.json";
-const SEEN: &str = "premium-seen";
-const WEEK_MS: u128 = 7 * 86_400_000;
-
-fn now_ms() -> u128 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)
-}
-
-/// The AI server told us the plan of this player; kept for a week so offline starts still know it.
-pub fn note_premium(data: &Path, on: bool) {
-    let f = data.join(SEEN);
-    if on {
-        let _ = std::fs::write(f, now_ms().to_string());
-    } else {
-        let _ = std::fs::remove_file(f);
-    }
-}
-
-fn seen(file: &Path) -> bool {
-    std::fs::read_to_string(file).ok().and_then(|s| s.trim().parse::<u128>().ok()).is_some_and(|t| t <= now_ms() + 60_000 && now_ms().saturating_sub(t) < WEEK_MS)
-}
-
-/// Premium by key (launcher) or by the account in the game (noted by the mod in its config folder).
-pub fn premium<'a>(data: &Path, games: impl Iterator<Item = &'a Path>) -> bool {
-    seen(&data.join(SEEN)) || games.into_iter().any(|g| seen(&g.join(crate::cosmetics::CONFIG_DIR).join(SEEN)))
-}
 
 fn word(s: &str) -> bool {
     (1..=24).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
@@ -190,20 +165,6 @@ mod tests {
         take(d.path(), &serde_json::json!({ "item.totem": "none" }));
         assert!(get(d.path())["totem"].is_null());
         assert_eq!(get(d.path())["crystal"]["style"], "neon");
-    }
-
-    #[test]
-    fn premium_lasts_a_week() {
-        let d = tempfile::tempdir().unwrap();
-        let none = || std::iter::empty::<&Path>();
-        assert!(!premium(d.path(), none()));
-        note_premium(d.path(), true);
-        assert!(premium(d.path(), none()));
-        std::fs::write(d.path().join(SEEN), (now_ms() - WEEK_MS - 1).to_string()).unwrap();
-        assert!(!premium(d.path(), none()));
-        note_premium(d.path(), true);
-        note_premium(d.path(), false);
-        assert!(!premium(d.path(), none()));
     }
 
     #[test]

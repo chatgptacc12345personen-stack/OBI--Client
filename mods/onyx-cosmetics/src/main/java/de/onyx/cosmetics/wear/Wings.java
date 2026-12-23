@@ -28,8 +28,8 @@ final class Wings {
         Part p = new Part(At.BODY, v).both();
         p.anim((m, c, i) -> m.translate(0f, (float) (-3 + dy), 2.6f));
         p.bend = (c, mesh) -> {
-            double w = c.t() * (1.7 + 2.2 * c.run() + 5 * c.air()) * (0.6 + 0.4 * beat) + phase;
-            double open = 0.48 - 0.12 * c.air() + 0.2 * c.run(), amp = beat * (0.16 + 0.1 * c.run() + 0.32 * c.air());
+            double w = c.flap() * (0.6 + 0.4 * beat) + phase;
+            double open = 0.48 - 0.12 * c.air() + 0.2 * c.run(), amp = Math.min(0.7, beat * (0.16 + 0.1 * c.run() + 0.32 * c.air()));
             return new Mesh.Bend(mesh, open + amp * Math.sin(w), 0.42 + 0.28 * beat * Math.sin(w - 0.9));
         };
         return p;

@@ -13,7 +13,7 @@ Im Projektordner `./scripts/build-windows.ps1` ausführen. Das Skript verwendet 
 - `artifacts/ONYX-0.0.1-portable.zip`: `portable.flag` aktiviert Daten neben der EXE in `ONYX-data`.
 - `artifacts/SHA256SUMS.txt`: Prüfsummen.
 
-Tatsächliche aktuelle Build-Ergebnisse stehen in PROGRESS.md. WebView2 bleibt Voraussetzung. Refresh-Tokens bleiben auch im Portable-Modus im Credential Manager; kein Tokenexport.
+Tatsächliche aktuelle Build-Ergebnisse stehen in ../PROJECT_STATUS.md. WebView2 bleibt Voraussetzung. Refresh-Tokens bleiben auch im Portable-Modus im Credential Manager; kein Tokenexport.
 
 ## Vorbereitete Alternative
 

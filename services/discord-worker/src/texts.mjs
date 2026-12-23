@@ -6,7 +6,7 @@ export const FAQ = [
   { id: "was", q: "What is OBI?", a: `OBI is a free launcher for Minecraft Java with its own designs and cosmetics, built for high FPS. It runs on Windows 10 and 11. OBI is not an official Minecraft product and does not belong to Mojang or Microsoft.` },
   { id: "laden", q: "Where do I download OBI?", a: `Only on the OBI website: ${SITE}\nNever download OBI from other sites or from direct messages.` },
   { id: "update", q: "How do I get updates?", a: `OBI looks for updates when it starts. What is new: ${SITE}/updates.html` },
-  { id: "kosten", q: "How much does OBI cost?", a: `The launcher is free. Premium and tokens for cosmetics are optional. All prices: ${SITE}/premium.html` },
+  { id: "kosten", q: "How much does OBI cost?", a: `The launcher is free. Cosmetics cost credits, which you can earn by playing (OBI Pass) or buy. All prices: ${SITE}/premium.html` },
   { id: "import", q: "Can I bring my old profiles?", a: "Yes. Open **Profiles** in the launcher and choose **Import from other clients**. OBI copies mods, settings and, if you like, your worlds. The old folders stay unchanged." },
   { id: "absturz", q: "My game crashes, what now?", a: "First turn off the mods you added last and start again. If that does not help, press **Report a bug** and tell us your OBI version and your Minecraft version." },
   { id: "sicher", q: "Is OBI safe?", a: `How to check the download yourself: ${SITE}/malware.html\nThe team will never ask for your password.` },
@@ -16,9 +16,9 @@ const button = (style, label, custom_id, emoji) => ({ type: 2, style, label, cus
 
 /** Roles members give themselves: only for pings, without any rights. */
 export const SELF_ROLES = [["Updates", "🔔", "New OBI versions"], ["Giveaways", "🎉", "New giveaways"], ["Videos", "🎬", "New clips and videos"]];
-/** Tokens for views, per TikTok video (user decision 2026-12-15): the highest step counts, never more than the last one. */
+/** Credits for views, per TikTok video (user decision 2026-12-15): the highest step counts, never more than the last one. */
 export const STEPS = [[1000, 80], [5000, 300], [10000, 600], [50000, 2000]];
-export const PARTNERS = 10, PARTNER_DAYS = 90, OG = 100;
+export const PARTNERS = 10, PARTNER_DAYS = 90, PARTNER_CREDITS = 1500, OG = 100;
 const num = (n) => n.toLocaleString("en-US");
 
 export const faqMenu = () => ({
@@ -41,12 +41,12 @@ const askIntro = (user, kind, f) => ({
   content: `<@${user}>`,
   embeds: [{
     color: VIOLET,
-    title: kind === "tiktok" ? "Tokens for a TikTok" : "Partner application",
+    title: kind === "tiktok" ? "Credits for a TikTok" : "Partner application",
     description: kind === "tiktok"
       ? `${f.link}\n\n**What we still need:**\n1. Put this code in your TikTok bio: **${f.proof}**\n2. Upload a screenshot from TikTok Studio here that shows this video and its views.\n\nOnce the team has decided, you can remove the code from your bio.`
       : `${f.what}\n\n**What we still need:**\n1. Put this code in the description of your channel or server: **${f.proof}**\n2. Upload a screenshot here that shows your followers or members.`,
     fields: kind === "tiktok"
-      ? [{ name: "Views according to the sender", value: f.what }, ...(f.paid ? [{ name: "Already paid for this video", value: `${num(f.paid)} tokens` }] : [])]
+      ? [{ name: "Views according to the sender", value: f.what }, ...(f.paid ? [{ name: "Already paid for this video", value: `${num(f.paid)} credits` }] : [])]
       : [{ name: "Link", value: f.link }, { name: "Followers or members", value: f.size }],
     footer: { text: kind === "tiktok" ? "Team: open the link, compare bio and screenshot, then press the reward that was reached." : "Admins decide on applications." },
   }],
@@ -72,7 +72,14 @@ export const ticketIntro = (user, kind, f) => kind === "tiktok" || kind === "par
   allowed_mentions: { users: [user] },
 });
 
-export const giveaway = (g, joined, winners) => ({
+export const giveaway = (g, joined, winners) => g.prize==="OBI-DROP-202612" ? {
+  content:"-# Auslosung nur bei mindestens 10 Teilnehmenden.",
+  embeds:[{color:VIOLET,title:"💎  2 × 1.000 INGAME-CREDITS",
+    description:winners ? (winners.length ? "🎉 **Gewonnen haben** "+winners.map(u=>"<@"+u+">").join(" und ")+"!" : "Beendet · Die Mindestzahl von 10 wurde nicht erreicht.") :
+    "Zwei von euch gewinnen je **1.000 Credits** für den OBI Market.\n\n🎟️ Klick auf **Mitmachen**, um in den Lostopf zu kommen. Ein zweiter Klick nimmt dich wieder raus.\n\n⏳ **Ende** <t:"+Math.floor(g.ends/1000)+":f> · <t:"+Math.floor(g.ends/1000)+":R>\nWir ziehen zufällig zwei Gewinner und schicken die Codes per DM.",
+    footer:{text:"OBI CLIENT   •   "+joined+" dabei   •   2 Gewinne"}}],
+  components:winners ? (winners.length ? [{type:1,components:[button(1,"Meinen Code privat abrufen","drop26","💎")]}] : []) : [{type:1,components:[button(1,"Mitmachen","join:"+g.id,"🎉")]}]
+} : ({
   embeds: [{
     color: VIOLET,
     title: `🎉 ${g.prize}`,

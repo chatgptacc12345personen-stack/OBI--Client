@@ -57,6 +57,13 @@ final class Input extends AbstractWidget {
         if (isFocused() && Kit.ms() % 1000 < 550) Kit.fill(g, bx + 22 + (text.isEmpty() ? 0 : Kit.width(t, 15)), by + h / 2f - 10, 2, 20, 1, Kit.al(0xFFECE8F5, a));
     }
 
+    /** From 26.3 on letters only arrive while the game knows that a text field has the focus. */
+    @Override
+    public void setFocused(boolean focused) {
+        super.setFocused(focused);
+        Minecraft.getInstance().onTextInputFocusChange(this, focused);
+    }
+
     @Override
     public void onClick(MouseButtonEvent click, boolean doubled) {}
 

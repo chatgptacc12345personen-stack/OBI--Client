@@ -1,1 +1,1 @@
-{"schemaVersion":1,"id":"onyx-cosmetics-test","version":"0.1.0","environment":"client","entrypoints":{"fabric-client-gametest":["de.onyx.cosmetics.VersionTest"]}}
+{"schemaVersion":1,"id":"onyx-cosmetics-test","version":"0.1.0","environment":"client","entrypoints":{"fabric-client-gametest":["de.onyx.cosmetics.VersionTest","de.onyx.cosmetics.GlassMenuTest"]}}

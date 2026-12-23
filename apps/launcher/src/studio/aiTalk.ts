@@ -67,7 +67,7 @@ export async function askAi(kind: api.AiKind, text: string, current: unknown, se
   if (paint && (pic || paint.how === "new")) {
     onPaint?.();
     const from = paint.how === "edit" ? pic : null, ratio = from ? from.pic.width / from.pic.height : kind === "sky" && !paint.cutout ? 2 : 1;
-    const r = await api.aiPicture(paint.prompt, from?.url ?? null, paint.cutout, ratio);
+    const r = await api.aiPicture(paint.prompt, from?.url ?? null, paint.cutout, ratio, typeof raw.part === "string" ? raw.part : null);
     const painted = await pictureFromUrl(r.image, from?.name || text.slice(0, 40));
     // the player exchanged or removed the picture meanwhile: theirs stays
     if (memory.pic === pic) set({ pic: painted, past: pic ? [...memory.past, pic].slice(-MAX_PAST) : [], used: true });

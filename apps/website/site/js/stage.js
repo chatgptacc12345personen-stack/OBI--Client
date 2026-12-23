@@ -24,6 +24,7 @@ precision highp float;
 in vec4 col;
 in vec3 at;
 uniform bool glass;
+uniform bool portrait;
 uniform float fade;
 out vec4 o;
 void main() {
@@ -33,7 +34,15 @@ void main() {
   vec3 n = normalize(cross(dFdx(at), dFdy(at)));
   if (n.z < 0.) n = -n;
   float li = a < .998 ? 1. : min(1., .56 + .5 * max(0., dot(n, vec3(-.35, .75, .55))) + .12 * n.z);
-  o = vec4(col.rgb * li, 1.);
+  vec3 rgb = col.rgb * li;
+  if (portrait && a >= .998) {
+    // Warm sky light, soft lilac bounce and a cool edge on the shadow side.
+    float key = max(0., dot(n, normalize(vec3(-.5, .82, .64))));
+    float rim = pow(1. - abs(n.z), 2.);
+    rgb = col.rgb * (vec3(.69, .68, .78) + key * vec3(.49, .46, .39))
+        + rim * vec3(.12, .09, .24);
+  }
+  o = vec4(rgb, 1.);
 }`;
 
 const ROOT = new URL("../", import.meta.url);
@@ -106,7 +115,7 @@ function skinModel(img) {
 }
 
 /** OBI's own skin: dark hoodie with the ring, so no skin of anybody else is needed. */
-function ownSkin() {
+function ownSkin(portrait) {
   const c = new OffscreenCanvas(64, 64), g = c.getContext("2d");
   const r = (x, y, w, h, f) => { g.fillStyle = f; g.fillRect(x, y, w, h); };
   const SKIN = "#d9a983", HAIR = "#2a2038", HOOD = "#201a2c", LINE = "#8f6bff", PANTS = "#2d3350", SHOE = "#e7e2f4";
@@ -123,6 +132,24 @@ function ownSkin() {
   r(16, 31, 24, 1, "#181422");
   for (const [u, v] of [[40, 16], [32, 48]]) { r(u, v, 16, 16, HOOD); r(u, v + 12, 16, 1, LINE); r(u, v + 13, 16, 3, SKIN); r(u + 8, v, 4, 4, SKIN); }
   for (const [u, v] of [[0, 16], [16, 48]]) { r(u, v, 16, 16, PANTS); r(u + 4, v + 4, 4, 1, "#3c4468"); r(u + 4, v + 8, 4, 1, "#262b45"); r(u, v + 13, 16, 3, SHOE); r(u + 8, v, 4, 4, SHOE); r(u, v + 15, 16, 1, "#b9b2cc"); }
+  if (portrait) {
+    // Extra hair layer, jacket seams and embroidered details on the house skin.
+    r(40, 0, 8, 8, "#3b2c52");
+    r(32, 8, 32, 2, "#382947");
+    for (const [x, h] of [[40, 2], [41, 1], [43, 1], [44, 2], [47, 2]]) r(x, 10, 1, h, "#30223e");
+    r(36, 10, 3, 3, "#30223e"); r(48, 10, 4, 2, "#30223e");
+    r(34, 8, 4, 1, "#533969"); r(41, 8, 3, 1, "#533969");
+    r(45, 9, 2, 1, "#533969"); r(10, 13, 1, 1, "#412a7a"); r(13, 13, 1, 1, "#412a7a");
+    r(10, 15, 4, 1, "#cd936d");
+    r(16, 36, 24, 2, "#4a396f"); r(22, 36, 4, 1, SKIN);
+    for (const x of [21, 26]) r(x, 37, 1, 3, "#e5dfff");
+    r(22, 24, 4, 4, "#ad89ff"); r(23, 25, 2, 2, HOOD);
+    r(21, 29, 6, 1, "#41345b"); r(19, 30, 10, 1, "#332a46");
+    for (const [u, v] of [[40, 32], [48, 48]]) {
+      r(u, v + 4, 16, 2, "#45356b"); r(u, v + 6, 16, 1, LINE);
+      r(u, v + 10, 16, 1, "#312747"); r(u, v + 12, 16, 1, "#b19aff");
+    }
+  }
   const img = g.getImageData(0, 0, 64, 64);
   for (let i = 0; i < 4096; i++) { // a little grain, like every Minecraft picture has
     const n = 0.95 + (((i * 7919) ^ (i >> 3) * 104729) % 97) / 970;
@@ -140,7 +167,8 @@ const still = matchMedia("(prefers-reduced-motion: reduce)");
 
 export class Stage {
   /** zoom: how many blocks high and wide the picture is. */
-  constructor(canvas, { yaw = -24, high = 2.7, wide = 4.1, mid = 0.42, drag = true } = {}) {
+  constructor(canvas, { yaw = -24, high = 2.7, wide = 4.1, mid = 0.42, drag = true, portrait = false } = {}) {
+    this.portrait = portrait;
     Object.assign(this, { canvas, high, wide, mid, yaw, pitch: 8, goal: null, spin: 0, up: 0, rise: 0, head: [0, 0], look: [0, 0], things: new Map(), dirty: true });
     const gl = (this.gl = canvas.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true }));
     if (!gl) throw new Error("no WebGL");
@@ -154,14 +182,16 @@ export class Stage {
     }
     ["p0", "p1", "c0", "c1"].forEach((n, i) => gl.bindAttribLocation(prog, i, n));
     gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
     gl.useProgram(prog);
+    gl.uniform1i(gl.getUniformLocation(prog, "portrait"), portrait ? 1 : 0);
     this.u = Object.fromEntries(["blend", "view", "proj", "headRot", "glass", "fade"].map((n) => [n, gl.getUniformLocation(prog, n)]));
     const idx = new Uint32Array(16000 * 6);
     for (let q = 0; q < 16000; q++) idx.set([0, 1, 2, 0, 2, 3].map((k) => q * 4 + k), q * 6);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
     for (let i = 0; i < 4; i++) gl.enableVertexAttribArray(i);
-    this.add("skin", skinModel(ownSkin()));
+    this.add("skin", skinModel(ownSkin(portrait)));
     this.ready = Promise.resolve();
     new IntersectionObserver((e) => { this.seen = e.at(-1).isIntersecting; this.wake(); }, { rootMargin: "80px" }).observe(canvas);
     new ResizeObserver(() => { this.dirty = true; this.wake(); }).observe(canvas);
@@ -327,10 +357,12 @@ export class Stage {
     gl.enable(gl.DEPTH_TEST);
     const tan = Math.tan((14 * Math.PI) / 180), asp = W / H, dist = Math.max(this.high / 2 / tan, this.wide / 2 / (tan * asp)) + 0.6, n = 0.5, f = 60;
     gl.uniformMatrix4fv(u.proj, false, [1 / (tan * asp), 0, 0, 0, 0, 1 / tan, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, (2 * f * n) / (n - f), 0]);
-    const y = (this.yaw * Math.PI) / 180, p = (this.pitch * Math.PI) / 180, cy = Math.cos(y), sy = Math.sin(y), cp = Math.cos(p), sp = Math.sin(p);
+    const idle = this.portrait && !still.matches ? Math.sin(t * 1.65) : 0;
+    const y = ((this.yaw + 1.5 * idle) * Math.PI) / 180, p = (this.pitch * Math.PI) / 180, cy = Math.cos(y), sy = Math.sin(y), cp = Math.cos(p), sp = Math.sin(p);
     // up to the middle of the figure, turn, tilt, step back
     const v = [cy, sp * sy, -cp * sy, 0, 0, cp, sp, 0, sy, -sp * cy, cp * cy, 0];
-    gl.uniformMatrix4fv(u.view, false, [...v, 0, cp * (this.mid + this.up), sp * (this.mid + this.up) - dist, 1]);
+    const center = this.mid + this.up * (this.portrait ? .28 : 1) + .038 * idle;
+    gl.uniformMatrix4fv(u.view, false, [...v, 0, cp * center, sp * center - dist, 1]);
     // the head looks at the pointer, as far as a neck turns
     const facing = Math.cos(y) > 0 ? Math.cos(y) : 0, hy = -this.head[0] * 0.7 * facing, hx = this.head[1] * 0.35 * facing;
     const a = Math.cos(hy), b = Math.sin(hy), c = Math.cos(hx), d = Math.sin(hx);

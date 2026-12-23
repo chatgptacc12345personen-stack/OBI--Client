@@ -24,6 +24,8 @@ export interface Settings {
   communityServer: string;
   /** Launcher look (layout, corners, surfaces). Independent of accent and world. */
   uiStyle: UiStyle;
+  /** Bring the mods to the newest fitting version before a start. */
+  modUpdates: boolean;
 }
 export const UI_STYLES = ["obsidian", "carbon", "nebula", "crystal", "block", "contrast"] as const;
 export type UiStyle = (typeof UI_STYLES)[number];

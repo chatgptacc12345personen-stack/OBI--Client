@@ -59,9 +59,9 @@ pub fn apply(data: &Path, config: &Path) -> Result<(), String> {
 
 // ---- network
 
-fn client() -> Result<reqwest::Client, String> {
+pub(crate) fn client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
-        .https_only(true)
+        .https_only(!cfg!(debug_assertions))
         .redirect(reqwest::redirect::Policy::none())
         .timeout(std::time::Duration::from_secs(10))
         .user_agent("OBI-Client")
@@ -78,7 +78,7 @@ async fn bytes(mut r: reqwest::Response) -> Result<Vec<u8>, String> {
     }
     Ok(out)
 }
-async fn call(c: &reqwest::Client, post: bool, url: &str, token: &str, body: Option<Value>) -> Result<(u16, Value), String> {
+pub(crate) async fn call(c: &reqwest::Client, post: bool, url: &str, token: &str, body: Option<Value>) -> Result<(u16, Value), String> {
     let mut r = if post { c.post(url) } else { c.get(url) };
     if !token.is_empty() {
         r = r.bearer_auth(token);
@@ -183,6 +183,13 @@ impl Friends {
         self.be(me);
         self.ask(&c, access, None).await?;
         Ok(self.token.clone())
+    }
+
+    /// Redeems a code for credits on this account; the answer is the shop state ({tokens, premium, …}).
+    pub async fn redeem(&mut self, me: &str, access: &str, code: &str) -> Result<Value, String> {
+        let token = self.pass(me, access).await?;
+        let (s, v) = call(&client()?, true, &format!("{SERVER}/shop/redeem"), &token, Some(json!({ "code": code }))).await?;
+        if s == 200 { Ok(v) } else { Err(format!("Shop: {}", v["error"].as_str().unwrap_or("server"))) }
     }
 
     /// Your name and id as Mojang signed them. The chat server can't ask Mojang itself (blocked there), so it checks this.

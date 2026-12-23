@@ -302,27 +302,6 @@ public final class ObiHome {
         return out;
     }
 
-    static JsonElement currentSky() {
-        try {
-            return JsonParser.parseString(Files.readString(OnyxCosmetics.skyFile()));
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    static void pickSky(Sky sky) {
-        try {
-            Files.createDirectories(cfg());
-            if (sky == null) Files.deleteIfExists(OnyxCosmetics.skyFile());
-            else Files.writeString(OnyxCosmetics.skyFile(), sky.sky().toString());
-            choice("sky", sky == null ? "none" : sky.id());
-            SkyConfig.current = sky == null ? null : SkyConfig.load(OnyxCosmetics.skyFile());
-            if (sky != null && ObiMenu.off().contains("sky")) ObiMenu.set("sky", true); // picking a sky switches the sky back on
-        } catch (Exception e) {
-            OnyxCosmetics.LOG.warn("OBI: could not switch sky: {}", e.toString());
-        }
-    }
-
     /** Remembers a pick for the launcher (config/obi-cosmetics/choice.json), next to earlier picks. */
     static void choice(String key, String value) {
         Path f = cfg().resolve("choice.json");
@@ -664,20 +643,13 @@ public final class ObiHome {
 
     private static void skyPanel(Consumer<AbstractWidget> add, Runnable reinit) {
         float x = Kit.WM - 410;
-        List<Sky> list = skies();
-        JsonElement cur = currentSky();
-        int n = Math.min(list.size() + 1, 7);
-        for (int i = 0; i < n; i++) {
-            Sky sk = i == 0 ? null : list.get(i - 1);
-            SkyConfig look;
-            try {
-                look = SkyConfig.parse(sk == null ? "{}" : sk.sky().toString());
-            } catch (RuntimeException e) {
-                look = SkyConfig.parse("{}");
-            }
-            SkyConfig l = look;
-            String name = sk == null ? Ui.tr("Normaler Himmel", "Normal sky") : sk.name();
-            boolean sel = sk == null ? cur == null : sk.sky().equals(cur);
+        List<SkyStore.Look> list = SkyStore.lobby();
+        String cur = SkyStore.picked();
+        for (int i = 0; i < list.size(); i++) {
+            SkyStore.Look sk = list.get(i);
+            SkyConfig l = sk.sky() == null ? SkyConfig.parse("{}") : sk.sky();
+            String name = sk.key().isEmpty() ? Ui.tr("Normaler Himmel", "Normal sky") : sk.name();
+            boolean sel = sk.key().equals(cur);
             add.accept(new Tap(x + 21, PY + 62 + i * 74f, 338, 66, name, PANEL, (g, b, bx, by, w, h, a) -> {
                 Kit.field(g, bx, by, w, h, 22, a, b.hover, b.sel);
                 Glass.begin(g);
@@ -686,7 +658,7 @@ public final class ObiHome {
                 Kit.text(g, Kit.fit(name, 200, 16, true), bx + 102 + 3 * b.hover, by + h / 2f, 16, Kit.al(0xFFECE8F5, a));
                 if (b.sel > 0.02f) Kit.fill(g, bx + w - 28, by + h / 2f - 5, 10, 10, 5, Kit.al(0xFF000000 | Ui.light(Ui.accent(), 0.2f), a * b.sel));
             }, () -> {
-                pickSky(sk);
+                SkyStore.pick(sk.key());
                 reinit.run();
             }).on(sel));
         }
@@ -730,7 +702,8 @@ public final class ObiHome {
         Kit.panel(g, x, PY, 380, PH, 30, a);
         if (panel == 1) {
             Kit.spaced(g, Ui.tr("HIMMEL", "SKY"), x + 24, PY + 33, 13, 2.2f, Kit.al(0xFF9A94AD, a));
-            if (skies().isEmpty()) Kit.text(g, Ui.t(Ui.tr("Eigene Himmel machst du im Launcher (AI Studio).", "Make your own skies in the launcher (AI Studio).")), x + 24, PY + 160, 13, Kit.al(0xFFA59FB9, a));
+            int rows = SkyStore.lobby().size();
+            if (rows < 7 && skies().isEmpty()) Kit.text(g, Ui.t(Ui.tr("Eigene Himmel machst du im Launcher (AI Studio).", "Make your own skies in the launcher (AI Studio).")), x + 24, PY + 86 + 74 * rows, 13, Kit.al(0xFFA59FB9, a));
             return;
         }
         ObiChat.tick();

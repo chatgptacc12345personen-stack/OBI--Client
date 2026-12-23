@@ -82,6 +82,12 @@ const rules: Rule[] = [
   [/Fabric parent version mismatch|Fabric.*(not found|HTTP 404)/i,
     "Für diese Minecraft-Version gibt es (noch) keinen passenden Fabric-Loader. Wähle eine andere Version oder Vanilla.",
     "There is no matching Fabric loader for this Minecraft version (yet). Choose another version or Vanilla."],
+  [/no mod update to take back|nothing to take back/i,
+    "Es gibt nichts mehr zurückzunehmen.",
+    "There is nothing left to take back."],
+  [/Mods could not be replaced/i,
+    "Die Mod-Dateien ließen sich nicht austauschen. Schließe Minecraft und andere Programme, die den Mods-Ordner nutzen, und versuche es erneut.",
+    "The mod files could not be replaced. Close Minecraft and other programs that use the mods folder, then try again."],
   [/already running/i,
     "Es läuft bereits eine Installation oder ein Spiel. Warte, bis es fertig ist.",
     "An installation or game is already running. Wait until it finishes."],
@@ -113,6 +119,7 @@ export function explain(raw: unknown, lang: Lang): string {
 const phases: Record<string, [string, string]> = {
   Manifest: ["Versionsdaten laden", "Loading version data"],
   "Minecraft files": ["Spieldateien herunterladen", "Downloading game files"],
+  Mods: ["Mods prüfen und aktualisieren", "Checking and updating mods"],
   Verified: ["Dateien prüfen", "Verifying files"],
 };
 

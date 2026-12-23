@@ -24,7 +24,8 @@ public final class Programs {
         .add("Normal", VertexFormatElement.NORMAL).skip(1).build();
 
     private static final Map<String, VertexFormat> FORMATS = Map.of(
-        "obi_soft", SOFT_FORMAT, "obi_soft_tex", SOFT_FORMAT, "obi_lobby", SOFT_FORMAT,
+        "obi_soft", SOFT_FORMAT, "obi_soft_tex", SOFT_FORMAT, "obi_lobby", SOFT_FORMAT, "obi_glass", SOFT_FORMAT,
+        "obi_glass_blur_x", VertexFormats.POSITION, "obi_glass_blur_y", VertexFormats.POSITION,
         "obi_sky_pattern", VertexFormats.POSITION_COLOR);
     private static final Map<String, ShaderProgram> LOADED = new HashMap<>();
 

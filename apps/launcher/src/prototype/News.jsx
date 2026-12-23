@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import * as api from "../api";
+import { scenes } from "./scenes.js";
 import obiNews from "../../../../mods/onyx-cosmetics/src/main/resources/assets/obi/news.json";
 
 /** What is new in the OBI Client: the same list the game shows. */
@@ -26,18 +27,18 @@ export default function News({ t, en }) {
   const date = new Date(item.date);
   const when = isNaN(date.getTime())
     ? ""
-    : date.toLocaleDateString(en ? "en-GB" : "de-DE", { day: "numeric", month: "long", year: "numeric" });
+    : date.toLocaleDateString(en ? "en-GB" : "de-DE", { day: "numeric", month: "short" });
   const obi = item.kind === "obi", lang = en ? "en" : "de";
   const kind = obi ? "OBI" : item.kind === "release" ? "Release" : item.kind === "snapshot" ? "Snapshot" : item.kind;
   return (
     <article className="news" aria-label={t("Minecraft-Neuigkeiten", "Minecraft news")}>
       <div className="news-media" key={item.version}>
-        {item.image ? <img src={item.image} alt="" /> : <span className="news-placeholder" />}
+        {item.image ? <img src={item.image} alt="" /> : <img src={scenes[0].image} alt="" />}
         <span className={"news-kind " + (obi || item.kind === "release" ? "is-release" : "")}>{kind}</span>
       </div>
       <div className="news-body" key={item.version + "b"}>
         <small>
-          {obi ? t("Neu im OBI Client ", "New in the OBI Client ") + item.version.slice(4) : t("Neu in Minecraft", "New in Minecraft")}
+          {obi ? t("Neu in OBI ", "New in OBI ") + item.version.slice(4) : t("Neu in Minecraft", "New in Minecraft")}
           {when && <> · {when}</>}
         </small>
         <h3>{obi ? item.title[lang] : item.title}</h3>

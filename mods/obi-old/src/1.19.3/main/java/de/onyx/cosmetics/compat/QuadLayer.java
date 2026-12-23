@@ -18,8 +18,11 @@ public final class QuadLayer {
                 RenderSystem.enableBlend();
                 RenderSystem.defaultBlendFunc();
                 RenderSystem.disableCull();
+                RenderSystem.enableDepthTest(); // or wings show through the body
+                RenderSystem.depthFunc(515);
             },
             () -> {
+                RenderSystem.disableDepthTest();
                 RenderSystem.enableCull();
                 RenderSystem.disableBlend();
             }) { };

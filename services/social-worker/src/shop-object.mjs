@@ -1,3 +1,4 @@
+import { orders, receipt } from "./orders.mjs";
 // The shop on Cloudflare: GET /shop/state, POST /shop/buy, /shop/redeem, /shop/play for players (signed in like friends are),
 // POST /shop/admin/codes and /shop/admin/grant for the OBI team (secret SHOP_ADMIN; without it they are closed).
 // For the website, without signing in: /shop/public/* (selling keys with PayPal, reviews). Paying is closed until the
@@ -27,6 +28,17 @@ export class ShopObject extends DurableObject {
     const s = this.shop.state(id, Date.now());
     return cleanLook(look, catalog, s.owned, s.premium);
   }
+  /** Credits for the AI Studio (called by the AI Worker through Credits in index.mjs, never reachable from outside) */
+  credits(id) { return this.shop.acct(id).tokens; }
+  spend(id, tokens, ref) {
+    try {
+      return this.shop.spend(id, tokens, ref, Date.now());
+    } catch (e) {
+      if (e instanceof ShopError && e.code === "too_few") return false;
+      throw e;
+    }
+  }
+  back(id, ref, tokens) { return this.shop.back(id, ref, tokens, Date.now()); }
   /** A code for a TikTok video or a partner (called by the Discord bot, never reachable from outside) */
   async reward(tokens, days) {
     if (!((tokens > 0 && tokens <= 2000 && days === 0) || (tokens === 0 && days === 90))) throw new Error("bad reward");
@@ -35,6 +47,8 @@ export class ShopObject extends DurableObject {
     return code;
   }
   /** Sums for the private overview (called by the Hub, never reachable from outside) */
+  orders(page, mode) { return orders(this.ctx.storage.sql, sha, page, mode); }
+  receipt(nr) { return receipt(this.ctx.storage.sql, nr, stripeApi(this.env)); }
   sales() { return sales(this.ctx.storage.sql, Date.now()); }
   slow(key, n, ms) {
     const now = Date.now(), r = this.rate.get(key);
@@ -73,8 +87,10 @@ export class ShopObject extends DurableObject {
   /** What the website may ask. */
   async open(path, body, ip, now) {
     if (this.slow("p" + ip, 120, 60_000)) return json(429, { error: "rate_limited" });
-    const stripe = !!(this.env.STRIPE_SECRET && this.env.SITE), pay = stripe || !!(this.env.PAYPAL_ID && this.env.PAYPAL_SECRET && this.env.SITE);
-    if (path === "GET info") return json(200, { pay, via: stripe ? "stripe" : "paypal", ...(stripe && /^pk_(test|live)_[A-Za-z0-9]{20,}$/.test(this.env.STRIPE_PUBLIC ?? "") ? { pk: this.env.STRIPE_PUBLIC } : {}) });
+    const stripe = !!this.env.STRIPE_SECRET;
+    const live = /^(sk|rk)_live_[A-Za-z0-9]{20,}$/.test(this.env.STRIPE_SECRET ?? "");
+    const pay = !!this.env.SITE && (stripe ? live : !!(this.env.PAYPAL_ID && this.env.PAYPAL_SECRET));
+    if (path === "GET info") return json(200, { pay, via: stripe ? "stripe" : "paypal", ...(live && /^pk_live_[A-Za-z0-9]{20,}$/.test(this.env.STRIPE_PUBLIC ?? "") ? { pk: this.env.STRIPE_PUBLIC } : {}) });
     if (path === "GET reviews") return json(200, this.store.reviews());
     if (path === "POST review") {
       if (body.web) return json(200, { done: true }); // only robots fill that field

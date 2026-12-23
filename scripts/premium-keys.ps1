@@ -1,9 +1,9 @@
-# Creates an OBI Premium key on this PC and uploads the whole key list to the AI Worker as a secret.
+# Creates a key with its own AI requests (for the team and testers; players pay with credits) on this PC and uploads the whole key list to the AI Worker as a secret.
 # The keys are kept only in %APPDATA%\OBI-admin (never in the repo or the installer).
-#   .\scripts\premium-keys.ps1            new Premium key (25 AI requests / 14 days)
+#   .\scripts\premium-keys.ps1            new key (25 AI requests / 14 days)
 #   .\scripts\premium-keys.ps1 -Owner     new owner key without request limits (for you)
 #   .\scripts\premium-keys.ps1 -Owner -Key obi-own-...   add an existing key instead of a new one
-#   .\scripts\premium-keys.ps1 -Limit 10/14   Premium key with a smaller limit (here 10 AI requests / 14 days)
+#   .\scripts\premium-keys.ps1 -Limit 10/14   key with a smaller limit (here 10 AI requests / 14 days)
 #   .\scripts\premium-keys.ps1 -Limit 100/14 -More   a key with more than the normal limit, on purpose
 param([switch]$More, [switch]$Owner, [string]$Key = "", [string]$Limit = "")
 if ($Limit -and ($Owner -or $Limit -notmatch '^[0-9]{1,5}/[0-9]{1,3}$')) { Write-Host "-Limit braucht die Form Anfragen/Tage, z. B. 10/14 (nicht mit -Owner)." -ForegroundColor Red; exit 1 }
@@ -30,4 +30,4 @@ try {
     ($keys -join ",") | cmd /c "npx wrangler secret put $name"
 } finally { Pop-Location }
 Write-Host "Schlüssel: $Key" -ForegroundColor Green
-Write-Host "Im Launcher unten links auf den Tarif klicken und einlösen. Liste: $file"
+Write-Host "Im Launcher unten links auf Credits klicken und einlösen. Liste: $file"

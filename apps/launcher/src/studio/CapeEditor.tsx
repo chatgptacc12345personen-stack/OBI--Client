@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Eraser, Gamepad2, Power, RotateCcw } from "lucide-react";
 import * as api from "../api";
 import { COLORS, ColorName } from "./colors";
-import { PremiumLock } from "./premium";
+import More, { Step } from "./More";
 import AiChat, { useAiReady } from "./AiChat";
 import SkinPreview3D from "./SkinPreview3D";
 import { defaultSkin, normalizeSkin, paintSkin } from "./skin";
@@ -59,7 +59,7 @@ export default function CapeEditor({ t, aiEnabled }: { t: T; aiEnabled: boolean 
       await api.visualsSave(all, visualsForGame(all), await visualsFiles(all));
       setV(all);
       setStatus(on
-        ? t("Gespeichert. Ab dem nächsten Spielstart trägst du das Cape (Minecraft 1.21.6 bis 26.4). Nur du siehst es.", "Saved. You wear the cape from the next game start (Minecraft 1.21.6 to 26.4). Only you see it.")
+        ? t("Gespeichert. Ab dem nächsten Spielstart trägst du das Cape. Nur du siehst es.", "Saved. You wear the cape from the next game start. Only you see it.")
         : t("Cape im Spiel aus.", "Cape off in game."));
     } catch (e) {
       setStatus(t("Speichern fehlgeschlagen: ", "Saving failed: ") + String(e).slice(0, 120));
@@ -69,12 +69,10 @@ export default function CapeEditor({ t, aiEnabled }: { t: T; aiEnabled: boolean 
 
   return (
     <div className="design-editor visuals-editor">
-      <section className="design-chat glass" aria-label={t("Cape", "Cape")}>
+      <section className="design-chat glass" aria-label={t("Umhang", "Cape")}>
         <AiChat t={t} kind="cape" aiReady={aiReady} current={() => ({ style: k.style, a: k.a, b: k.b, art: k.art ?? null, palette: k.palette ?? null, name: "" })}
-          hello={t("Beschreib dein Cape: „schwarz mit goldenem Mond“, „Flammen von unten“, „Galaxie lila“. Die KI malt auch eigene Motive.", "Describe your cape: \"black with a golden moon\", \"flames from below\", \"purple galaxy\". The AI also paints own motifs.")}
           examples={[["schwarz mit goldenem Mond", "black with a golden moon"], ["Flammen von unten", "flames rising from the bottom"], ["Galaxie lila mit Sternen", "purple galaxy with stars"], ["Blitz auf Dunkelblau", "lightning on dark blue"]]}
           placeholder={t("z. B. „Drache in Rot“", "e.g. \"red dragon\"")} onWish={onWish} />
-        <PremiumLock t={t}>
         <div className="visuals-controls">
           <h3>{t("Hintergrund", "Background")}</h3>
           <div className="material-row">
@@ -82,7 +80,7 @@ export default function CapeEditor({ t, aiEnabled }: { t: T; aiEnabled: boolean 
           </div>
           <label>{t("Farbe oben", "Top color")}<span className="color-row">{SWATCH.map((n) => <button key={n} className={"swatch" + (k.a === n ? " chosen" : "")} style={{ background: COLORS[n] }} aria-label={n} onClick={() => setK({ a: n })} />)}</span></label>
           <label>{t("Farbe unten", "Bottom color")}<span className="color-row">{SWATCH.map((n) => <button key={n} className={"swatch" + (k.b === n ? " chosen" : "")} style={{ background: COLORS[n] }} aria-label={n} onClick={() => setK({ b: n })} />)}</span></label>
-          <h3>{t("Eigenes Motiv (Außenseite)", "Own motif (outside)")}</h3>
+          <More label={t("Motiv selbst malen", "Paint your own motif")}>
           <div className="pixel-tools" role="group" aria-label={t("Farbe zum Malen", "Paint color")}>
             {pal.map((h, i) => (
               <label key={i} className={"pixel-ink" + (ink === String(i + 1) ? " chosen" : "")}>
@@ -98,20 +96,21 @@ export default function CapeEditor({ t, aiEnabled }: { t: T; aiEnabled: boolean 
               <button key={`${x}-${y}`} aria-label={`${x + 1},${y + 1}`} style={{ background: ch === "." ? undefined : pal[+ch - 1] }} onClick={() => paint(x, y)} />
             )))}
           </div>
+          </More>
         </div>
-        </PremiumLock>
       </section>
       <section className="design-stage glass">
         <div className="preview-top">
-          <span>{t("3D-Vorschau · ziehen zum Drehen, Mausrad zum Zoomen", "3D preview · drag to rotate, wheel to zoom")}</span>
-          <span>{t("Dein Spieler mit Cape", "Your player with the cape")}</span>
+          <span><Step n={2}>{t("Ansehen", "Look at it")}</Step></span>
+          <span>{k.on ? t("Im Spiel aktiv", "Active in game") : t("Nicht im Spiel", "Not in game")}</span>
         </div>
         <SkinPreview3D pixels={skin.px} slim={skin.slim} outer cape={tex} yaw0={Math.PI - 0.5} label={t("Spieler mit Cape", "Player with cape")} />
-        <div className="design-actions">
-          <button className="launch" onClick={() => save(true)} disabled={busy}><Gamepad2 size={15} />{t("Im Spiel tragen", "Wear in game")}</button>
+        <div className="design-actions use-row">
+          <Step n={3} />
+          <button className="launch" onClick={() => save(true)} disabled={busy}><Gamepad2 size={15} />{t("Im Spiel nutzen", "Use in game")}</button>
           {k.on && <button className="quiet-button" onClick={() => save(false)} disabled={busy}><Power size={14} />{t("Im Spiel aus", "Off in game")}</button>}
         </div>
-        <p className="area-note" role="status">{status || t("Das Cape siehst nur du (clientseitig). Keine Logos anderer Clients oder Marken.", "Only you see the cape (client-side). No logos of other clients or brands.")}</p>
+        <p className="area-note" role="status">{status || t("Nur du siehst es, ab dem nächsten Spielstart.", "Only you see it, from the next game start.")}</p>
       </section>
     </div>
   );

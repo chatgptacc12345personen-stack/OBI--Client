@@ -46,7 +46,11 @@ public final class LegacyTest implements ClientModInitializer {
                 // like Fabric: wait until the game has loaded and shows its first screen
                 waitFor(c -> c.getOverlay() == null && c.currentScreen != null, 20 * 60 * 10);
                 runOnClient(c -> { c.options.pauseOnLostFocus = false; c.options.onboardAccessibility = false; c.options.tutorialStep = net.minecraft.client.tutorial.TutorialStep.NONE; });
-                new VersionTest().runTest(this);
+                if ("glassmenu".equals(System.getenv("ONYX_ONLY"))) {
+                    getInput().alone();
+                    new GlassMenuTest().runTest(this);
+                }
+                else new VersionTest().runTest(this);
                 System.out.println("[OBI-TEST] done");
                 runOnClient(MinecraftClient::scheduleStop);
             } catch (Throwable e) {
@@ -99,6 +103,64 @@ public final class LegacyTest implements ClientModInitializer {
     public WorldBuilder worldBuilder() { return new WorldBuilder(); }
 
     public final class Input {
+        /** As if GLFW had reported it; the methods are private, their names those of the development game. */
+        private void report(Object to, String method, Object... args) {
+            runOnClient(c -> {
+                try {
+                    for (var m : to.getClass().getDeclaredMethods()) if (m.getName().equals(method) && m.getParameterCount() == args.length + 1) {
+                        Object[] all = new Object[args.length + 1];
+                        all[0] = c.getWindow().getHandle();
+                        System.arraycopy(args, 0, all, 1, args.length);
+                        m.setAccessible(true);
+                        m.invoke(to, all);
+                        return;
+                    }
+                    throw new AssertionError("no " + method);
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+            });
+        }
+
+        /** The real mouse and keyboard no longer reach this window, only what the test presses. */
+        void alone() {
+            runOnClient(c -> {
+                long w = c.getWindow().getHandle();
+                org.lwjgl.glfw.GLFW.glfwSetCursorPosCallback(w, null);
+                org.lwjgl.glfw.GLFW.glfwSetMouseButtonCallback(w, null);
+                org.lwjgl.glfw.GLFW.glfwSetScrollCallback(w, null);
+                org.lwjgl.glfw.GLFW.glfwSetKeyCallback(w, null);
+                org.lwjgl.glfw.GLFW.glfwSetCharModsCallback(w, null);
+            });
+        }
+
+        public void setCursorPos(double x, double y) {
+            report(MinecraftClient.getInstance().mouse, "onCursorPos", x, y);
+        }
+
+        public void pressMouse(int button) {
+            report(MinecraftClient.getInstance().mouse, "onMouseButton", button, 1, 0);
+            waitTicks(1);
+            report(MinecraftClient.getInstance().mouse, "onMouseButton", button, 0, 0);
+        }
+
+        public void holdKey(int key) {
+            report(MinecraftClient.getInstance().keyboard, "onKey", key, 0, 1, 0);
+        }
+
+        public void releaseKey(int key) {
+            report(MinecraftClient.getInstance().keyboard, "onKey", key, 0, 0, 0);
+        }
+
+        public void typeChars(String text) {
+            text.codePoints().forEach(p -> report(MinecraftClient.getInstance().keyboard, "onChar", p, 0));
+        }
+
+        public void resizeWindow(int w, int h) {
+            runOnClient(c -> org.lwjgl.glfw.GLFW.glfwSetWindowSize(c.getWindow().getHandle(), w, h));
+            waitTicks(2);
+        }
+
         private InputUtil.Key key(KeyBinding k) { return InputUtil.fromTranslationKey(k.getBoundKeyTranslationKey()); }
 
         public void holdKeyFor(Function<GameOptions, KeyBinding> which, int n) {

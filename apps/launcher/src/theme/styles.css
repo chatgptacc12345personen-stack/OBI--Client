@@ -194,38 +194,6 @@
 }
 
 /* ---------- Style picker (Designs → Oberfläche) --------------------------- */
-.ui-styles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 14px;
-}
-.ui-style {
-  display: grid;
-  gap: 10px;
-  padding: 12px;
-  text-align: left;
-  transition: border-color var(--t-fast), transform var(--t-fast) var(--ease-out);
-}
-.ui-style:hover {
-  border-color: var(--seam-2);
-}
-.ui-style.picked {
-  border-color: var(--accent-line);
-  box-shadow: 0 0 0 1px var(--accent-line);
-}
-.ui-style-name {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-weight: 600;
-}
-.ui-style-name svg {
-  color: var(--accent);
-}
-.ui-style p {
-  color: var(--ash);
-  font-size: 12.5px;
-}
 /* Miniature launcher drawn with the style's own values (set inline). */
 .ui-mini {
   position: relative;
@@ -259,12 +227,6 @@
   gap: 8px;
   padding: 10px;
 }
-.ui-mini-panel {
-  border-radius: var(--m-r);
-  background: var(--m-surface);
-  border: var(--m-bw) solid var(--m-seam);
-  box-shadow: var(--m-shadow);
-}
 .ui-mini-play {
   justify-self: end;
   width: 70px;
@@ -272,15 +234,6 @@
   border-radius: var(--m-play-r);
   background: var(--accent);
   box-shadow: var(--m-shadow);
-}
-.ui-mini-panel span {
-  display: block;
-  width: 46%;
-  height: 6px;
-  margin: 9px;
-  border-radius: 3px;
-  background: var(--m-text);
-  opacity: 0.8;
 }
 
 /* ---------- Skin editor (Studio / Designs → Skins) ------------------------ */
